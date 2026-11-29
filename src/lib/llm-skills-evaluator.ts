@@ -12,7 +12,7 @@
  * Falls back to rule-based score on API failure or missing key.
  */
 
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash:generateContent";
+const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
 
 export interface LLMSkillsEvalResult {
   score: number;          // 0–100

@@ -2,7 +2,7 @@ import { validateAuth } from "@/lib/auth-guard";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 
-const GEMINI_MODEL = "gemini-3.1-flash";
+const GEMINI_MODEL = "gemini-3.1-flash-lite";
 
 export async function POST(request: Request) {
   const auth = await validateAuth(["ADMIN"], false);

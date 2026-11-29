@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const GEMINI_MODEL = "gemini-3.1-flash";
+const GEMINI_MODEL = "gemini-3.1-flash-lite";
 
 function normalizeDomain(value: string) {
   return value.trim().toLowerCase().replace(/["'`.,;:]+$/g, "");
