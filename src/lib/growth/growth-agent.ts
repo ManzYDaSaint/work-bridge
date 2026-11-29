@@ -196,12 +196,26 @@ Output ONLY valid JSON matching this exact structure:
   ]
 }
 `;
-
     const result = await model.generateContent(prompt);
     const rawResponse = result.response.text();
-    const parsed = JSON.parse(rawResponse);
+    
+    // Clean markdown code blocks if model wrapped JSON in ```json ... ```
+    let cleanJson = rawResponse.trim();
+    if (cleanJson.startsWith("```json")) {
+      cleanJson = cleanJson.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+    } else if (cleanJson.startsWith("```")) {
+      cleanJson = cleanJson.replace(/^```\s*/, "").replace(/\s*```$/, "");
+    }
 
-    const suggestions: GeneratedPostSlot[] = parsed.slots || [];
+    let parsed: any;
+    try {
+      parsed = JSON.parse(cleanJson);
+    } catch (parseErr: any) {
+      console.error("[GrowthAgent] Failed to parse model JSON:", cleanJson);
+      throw new Error(`Failed to parse AI output: ${parseErr.message}`);
+    }
+
+    const suggestions: GeneratedPostSlot[] = parsed.slots || parsed.suggestions || [];
 
     // 3. Persist suggestions in database
     if (suggestions.length > 0) {
@@ -358,7 +372,13 @@ Output ONLY valid JSON matching this structure:
 `;
 
   const result = await model.generateContent(prompt);
-  const parsed: GeneratedPostSlot = JSON.parse(result.response.text());
+  let cleanText = result.response.text().trim();
+  if (cleanText.startsWith("```json")) {
+    cleanText = cleanText.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+  } else if (cleanText.startsWith("```")) {
+    cleanText = cleanText.replace(/^```\s*/, "").replace(/\s*```$/, "");
+  }
+  const parsed: GeneratedPostSlot = JSON.parse(cleanText);
 
   // Update in database
   const updatedEvidence = {
