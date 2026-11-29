@@ -135,7 +135,7 @@ export const JobIngestionParserWorker = {
 
                         if (aiConfidence >= AI_MERGE_CONFIDENCE_THRESHOLD) {
                             extractionMethod = 'RULE_PLUS_AI';
-                            aiModelUsed = 'gemini-3.1-flash-lite';
+                            aiModelUsed = 'gemini-3.1-flash';
                             aiTokensUsed = aiResult.tokensUsed;
 
                             const isValidFieldValue = (value: any) => {

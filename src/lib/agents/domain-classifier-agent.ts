@@ -25,7 +25,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const GEMINI_MODEL = "gemini-3.1-flash-lite";
+const GEMINI_MODEL = "gemini-3.1-flash";
 const DOMAIN_SOURCE = "ai_cron" as const;
 
 // ─── Types ───────────────────────────────────────────────────────────────────

@@ -8,7 +8,7 @@
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { emitSystemEvent } from "@/lib/mission-control";
 
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
+const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash:generateContent";
 const PROMPT_VERSION = "opps_v2";
 
 export interface ExtractedOpportunityFields {
@@ -227,7 +227,7 @@ export async function parseOpportunityWithGemini(
             await supabase.from('ingested_ai_cache').upsert({
                 content_hash: contentHash,
                 prompt_version: PROMPT_VERSION,
-                model_version: 'gemini-3.1-flash-lite',
+                model_version: 'gemini-3.1-flash',
                 response: parsed,
                 tokens_used: body.usageMetadata?.totalTokenCount || 0,
             }, { onConflict: 'content_hash,prompt_version' });
