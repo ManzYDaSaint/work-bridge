@@ -268,8 +268,24 @@ export default function GrowthDashboardClient() {
   };
 
   const handleDownloadCardImage = async (post: Suggestion) => {
-    const creative = post.evidence_data?.comparisonCreative;
-    if (!creative) return;
+    const audience = getAudience(post);
+    const creative = post.evidence_data?.comparisonCreative || {
+      headline: post.opening_hook || "Normal Job Boards vs Aganyu",
+      leftSide: {
+        label: "Normal Job Boards",
+        badgeColor: "rose" as const,
+        items: audience === "EMPLOYERS" 
+          ? ["Unvetted PDF flood", "3-5 weeks waiting", "Manual CV filtering", "Zero qualification checks"]
+          : ["One CV sent to 50 jobs", "Resume black holes", "Ghosted by employers", "Generic unverified roles"]
+      },
+      rightSide: {
+        label: "Aganyu System",
+        badgeColor: "emerald" as const,
+        items: audience === "EMPLOYERS"
+          ? ["Verified candidate shortlists", "24-48 hours matching", "Automated criteria filtering", "Direct talent interview"]
+          : ["Targeted skill matching", "Verified profile discovery", "Instant job alerts", "Direct employer reach"]
+      }
+    };
 
     try {
       setDownloadingId(post.id);
@@ -732,22 +748,33 @@ export default function GrowthDashboardClient() {
                           <Palette size={13} />
                           <span>Creative Design Brief</span>
                         </div>
-                        <button
-                          onClick={() => copyToClipboard(post.creative_brief, post.id, "brief")}
-                          className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1"
-                        >
-                          {copiedBriefId === post.id ? (
-                            <>
-                              <Check size={11} className="text-emerald-600" />
-                              <span className="text-emerald-600">Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy size={11} />
-                              <span>Copy Brief</span>
-                            </>
-                          )}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleDownloadCardImage(post)}
+                            disabled={downloadingId === post.id}
+                            className="px-2.5 py-1 rounded-lg bg-[#16324f] hover:bg-[#1f4268] text-white text-[11px] font-bold flex items-center gap-1.5 transition-all shadow-2xs dark:bg-slate-100 dark:text-slate-900"
+                            title="Export a branded social card image"
+                          >
+                            <Download size={12} className={downloadingId === post.id ? "animate-bounce" : ""} />
+                            <span>{downloadingId === post.id ? "Rendering..." : "Download Card (PNG)"}</span>
+                          </button>
+                          <button
+                            onClick={() => copyToClipboard(post.creative_brief, post.id, "brief")}
+                            className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1"
+                          >
+                            {copiedBriefId === post.id ? (
+                              <>
+                                <Check size={11} className="text-emerald-600" />
+                                <span className="text-emerald-600">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={11} />
+                                <span>Copy Brief</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                       <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed italic">
                         {post.creative_brief}
