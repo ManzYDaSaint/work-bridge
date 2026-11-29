@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   Sparkles,
   Calendar,
-  UserCheck,
   Building2,
   TrendingUp,
   Copy,
@@ -12,7 +11,6 @@ import {
   RefreshCw,
   Palette,
   Clock,
-  Layers,
   FileText,
   AlertCircle,
   Edit3,
@@ -21,8 +19,8 @@ import {
   Save,
   X,
   Briefcase,
-  ExternalLink,
-  ChevronRight
+  Download,
+  Share2
 } from "lucide-react";
 import { PageHeader, StatCard, Tabs, Badge, EmptyState } from "@/components/dashboard/ui";
 
@@ -49,18 +47,48 @@ interface MarketIntelligenceSummary {
   totalApplicationsInPeriod: number;
 }
 
+interface ComparisonMetricItem {
+  label: string;
+  value: string;
+}
+
+interface ComparisonCreativeSpec {
+  archetype: "WHITEBOARD" | "BEFORE_NOW" | "METAPHOR" | "CHECKLIST" | "INBOX_VS_DASHBOARD";
+  headline: string;
+  subheadline?: string;
+  targetAudience: "SEEKERS" | "EMPLOYERS";
+  leftSide: {
+    label: string;
+    badgeColor: "rose" | "stone";
+    items: (string | ComparisonMetricItem)[];
+  };
+  rightSide: {
+    label: string;
+    badgeColor: "emerald" | "blue";
+    items: (string | ComparisonMetricItem)[];
+  };
+  visualPromptOrDesignNotes: string;
+  suggestedAspectRatio?: "1:1" | "4:5" | "16:9";
+}
+
 interface Suggestion {
   id: string;
-  target_account: "FOUNDER" | "COMPANY";
+  target_account: "COMPANY" | "FOUNDER";
   target_channel: string;
   content_pillar: string;
   scheduled_day: string;
   scheduled_time: string;
   timezone: string;
   opening_hook: string;
-  core_message: string;
+  coreMessage?: string;
   proposed_caption: string;
   creative_brief: string;
+  evidence_data?: {
+    targetAudience?: "SEEKERS" | "EMPLOYERS";
+    comparisonCreative?: ComparisonCreativeSpec;
+    topDomains?: any[];
+    totalActiveJobs?: number;
+  };
   hashtags: string[];
   call_to_action: string;
   status: "SUGGESTED" | "APPROVED" | "DISMISSED" | "POSTED";
@@ -77,6 +105,9 @@ export default function GrowthDashboardClient() {
   const [languageMode, setLanguageMode] = useState<"ENGLISH" | "BILINGUAL">("ENGLISH");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedBriefId, setCopiedBriefId] = useState<string | null>(null);
+  const [copiedPromptId, setCopiedPromptId] = useState<string | null>(null);
+  const [copiedPackId, setCopiedPackId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // In-place edit state: suggestionId -> editing caption
@@ -190,6 +221,11 @@ export default function GrowthDashboardClient() {
                 creative_brief: data.slot.creativeBrief,
                 call_to_action: data.slot.callToAction,
                 hashtags: data.slot.hashtags,
+                evidence_data: {
+                  ...(s.evidence_data || {}),
+                  targetAudience: data.slot.targetAudience,
+                  comparisonCreative: data.slot.comparisonCreative,
+                },
               }
             : s
         )
@@ -203,33 +239,210 @@ export default function GrowthDashboardClient() {
     }
   };
 
-  const copyToClipboard = (text: string, id: string, isBrief = false) => {
+  const copyToClipboard = (text: string, id: string, type: "text" | "brief" | "prompt" | "pack" = "text") => {
     navigator.clipboard.writeText(text);
-    if (isBrief) {
+    if (type === "brief") {
       setCopiedBriefId(id);
       setTimeout(() => setCopiedBriefId(null), 2000);
+    } else if (type === "prompt") {
+      setCopiedPromptId(id);
+      setTimeout(() => setCopiedPromptId(null), 2000);
+    } else if (type === "pack") {
+      setCopiedPackId(id);
+      setTimeout(() => setCopiedPackId(null), 2000);
     } else {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 2000);
     }
   };
 
+  const handleCopyPostPack = (post: Suggestion) => {
+    const audienceTag = getAudience(post) === "EMPLOYERS" ? "For Employers & Hiring Managers in Malawi:" : "For Career Growth & Job Seekers in Malawi:";
+    const headline = post.opening_hook;
+    const body = post.proposed_caption;
+    const hashtags = post.hashtags?.length > 0 ? `\n\n${post.hashtags.join(" ")}` : "";
+    const cta = post.call_to_action ? `\n\n👉 ${post.call_to_action}` : "";
+
+    const pack = `${headline}\n\n${audienceTag}\n\n${body}${cta}${hashtags}\n\n#Aganyu #Malawi`;
+    copyToClipboard(pack, post.id, "pack");
+  };
+
+  const handleDownloadCardImage = async (post: Suggestion) => {
+    const creative = post.evidence_data?.comparisonCreative;
+    if (!creative) return;
+
+    try {
+      setDownloadingId(post.id);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const size = 1080;
+      canvas.width = size;
+      canvas.height = size;
+
+      // 1. Background gradient (Clean SaaS Navy to Dark Slate)
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, "#0b192c");
+      grad.addColorStop(1, "#16324f");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // 2. Subtle top bar / brand pill
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.roundRect(80, 70, 920, 60, 16);
+      ctx.fill();
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("AGANYU PLATFORM", 110, 108);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 20px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(getAudience(post) === "EMPLOYERS" ? "RECRUITMENT INTELLIGENCE" : "CAREER OPPORTUNITY INTELLIGENCE", 700, 108);
+
+      // 3. Bold Headline
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 42px -apple-system, BlinkMacSystemFont, sans-serif";
+      const headline = creative.headline || "Normal Job Boards vs Aganyu";
+      ctx.fillText(headline, 80, 200, 920);
+
+      // 4. Split Container Box
+      const boxY = 260;
+      const boxW = 440;
+      const boxH = 680;
+
+      // LEFT BOX: The Old Way (Rose/Red)
+      ctx.fillStyle = "rgba(244, 63, 94, 0.08)";
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.roundRect(80, boxY, boxW, boxH, 24);
+      ctx.fill();
+      ctx.stroke();
+
+      // Left Pill
+      ctx.fillStyle = "#f43f5e";
+      ctx.roundRect(110, boxY + 30, 240, 46, 12);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(creative.leftSide?.label || "Normal Job Boards", 130, boxY + 60);
+
+      // Left Items
+      let curY = boxY + 120;
+      const leftItems = creative.leftSide?.items || [];
+      leftItems.slice(0, 4).forEach((item: any) => {
+        if (typeof item === "string") {
+          ctx.fillStyle = "#fda4af";
+          ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText("✕", 115, curY);
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "500 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText(item, 150, curY, boxW - 80);
+          curY += 75;
+        } else {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "bold 18px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText((item.label || "").toUpperCase(), 115, curY);
+          ctx.fillStyle = "#f87171";
+          ctx.font = "700 28px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText(item.value || "", 115, curY + 35, boxW - 80);
+          curY += 95;
+        }
+      });
+
+      // RIGHT BOX: Aganyu Platform (Emerald/Green)
+      ctx.fillStyle = "rgba(16, 185, 129, 0.12)";
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.4)";
+      ctx.lineWidth = 3;
+      ctx.roundRect(560, boxY, boxW, boxH, 24);
+      ctx.fill();
+      ctx.stroke();
+
+      // Right Pill
+      ctx.fillStyle = "#10b981";
+      ctx.roundRect(590, boxY + 30, 240, 46, 12);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(creative.rightSide?.label || "Aganyu Platform", 610, boxY + 60);
+
+      // Right Items
+      curY = boxY + 120;
+      const rightItems = creative.rightSide?.items || [];
+      rightItems.slice(0, 4).forEach((item: any) => {
+        if (typeof item === "string") {
+          ctx.fillStyle = "#34d399";
+          ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText("✓", 595, curY);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText(item, 630, curY, boxW - 80);
+          curY += 75;
+        } else {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "bold 18px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText((item.label || "").toUpperCase(), 595, curY);
+          ctx.fillStyle = "#34d399";
+          ctx.font = "700 28px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText(item.value || "", 595, curY + 35, boxW - 80);
+          curY += 95;
+        }
+      });
+
+      // 5. Bottom Brand Footnote
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 20px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("www.aganyu.com  •  Transforming Hiring in Malawi", 80, 990);
+
+      // Convert to blob & trigger download
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const day = post.scheduled_day?.toLowerCase() || "post";
+        a.download = `aganyu-comparison-${day}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, "image/png");
+    } catch (e) {
+      console.error("Image generation failed:", e);
+    } finally {
+      setTimeout(() => setDownloadingId(null), 1000);
+    }
+  };
+
+  // Helper to determine audience
+  const getAudience = (post: Suggestion): "SEEKERS" | "EMPLOYERS" => {
+    if (post.evidence_data?.targetAudience) {
+      return post.evidence_data.targetAudience;
+    }
+    const pillar = post.content_pillar?.toLowerCase() || "";
+    if (pillar.includes("employer") || pillar.includes("hire") || pillar.includes("recruitment")) {
+      return "EMPLOYERS";
+    }
+    return "SEEKERS";
+  };
+
   const filteredSuggestions = suggestions.filter((s) => {
     if (activeTab === "ALL") return true;
-    return s.target_account === activeTab;
+    return getAudience(s) === activeTab;
   });
 
-  const founderCount = suggestions.filter((s) => s.target_account === "FOUNDER").length;
-  const companyCount = suggestions.filter((s) => s.target_account === "COMPANY").length;
+  const seekersCount = suggestions.filter((s) => getAudience(s) === "SEEKERS").length;
+  const employersCount = suggestions.filter((s) => getAudience(s) === "EMPLOYERS").length;
 
   return (
     <div className="space-y-6">
-      {/* Page Header (Canonical Design System) */}
+      {/* Page Header */}
       <PageHeader
         title="Growth & Content Intelligence"
-        subtitle="Weekly editorial calendar, Malawian labor market trends, and offline Canva/Figma design briefs"
+        subtitle="Weekly campaign planner for Aganyu Socials: Normal Job Boards vs Aganyu Comparisons for Seekers & Employers"
         action={{
-          label: generating ? "Generating Strategy..." : "Generate New Plan",
+          label: generating ? "Generating Creative Plan..." : "Generate New Weekly Plan",
           onClick: handleGeneratePlan,
           icon: Sparkles,
           disabled: generating,
@@ -243,18 +456,18 @@ export default function GrowthDashboardClient() {
         </div>
       )}
 
-      {/* KPI Stat Cards (Canonical Admin StatCards) */}
+      {/* KPI Stat Cards */}
       {market && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            label="Active Jobs (Platform)"
+            label="Active Platform Roles"
             value={market.totalActiveJobs}
             icon={Briefcase}
             iconBg="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
             iconColor="text-blue-700 dark:text-blue-400"
           />
           <StatCard
-            label="New Jobs (Past 30 Days)"
+            label="New Roles (Past 30 Days)"
             value={market.newJobsInPeriod}
             icon={TrendingUp}
             iconBg="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
@@ -277,65 +490,6 @@ export default function GrowthDashboardClient() {
         </div>
       )}
 
-      {/* Market Intelligence Insights Summary */}
-      {market && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Top In-Demand Disciplines */}
-          <div className="rounded-2xl border border-stone-200 bg-white/80 p-5 dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-[#16324f] dark:text-blue-400">
-                  <Layers size={16} />
-                </div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                  Top In-Demand Disciplines (30d)
-                </h4>
-              </div>
-              <span className="text-[11px] font-semibold text-slate-400">Database Ground Truth</span>
-            </div>
-            <div className="divide-y divide-stone-100 dark:divide-slate-800/60 pt-2">
-              {market.topDomains.slice(0, 4).map((d, i) => (
-                <div key={i} className="py-2 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[240px]">
-                    {d.domainName}
-                  </span>
-                  <Badge variant="blue" className="font-mono text-[10px]">
-                    {d.jobCount} roles
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Top Job Openings */}
-          <div className="rounded-2xl border border-stone-200 bg-white/80 p-5 dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
-                  <TrendingUp size={16} />
-                </div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                  Most Available Specific Job Titles
-                </h4>
-              </div>
-              <span className="text-[11px] font-semibold text-slate-400">Labor Demand</span>
-            </div>
-            <div className="divide-y divide-stone-100 dark:divide-slate-800/60 pt-2">
-              {market.topJobTitles.slice(0, 4).map((j, i) => (
-                <div key={i} className="py-2 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[240px]" title={j.title}>
-                    {j.title}
-                  </span>
-                  <span className="text-xs font-bold text-slate-600 dark:text-slate-400 bg-stone-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg">
-                    {j.count} openings
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Strategic Focus Banner */}
       {latestRun?.summary && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 flex items-start gap-3.5">
@@ -344,7 +498,7 @@ export default function GrowthDashboardClient() {
           </div>
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-wider text-[#16324f] dark:text-blue-300">
-              Strategic Content Direction of the Week
+              Weekly Creative Direction & Market Contrast
             </p>
             <p className="text-xs font-medium text-slate-700 dark:text-slate-300 leading-relaxed">
               {latestRun.summary}
@@ -353,13 +507,13 @@ export default function GrowthDashboardClient() {
         </div>
       )}
 
-      {/* Controls Bar: Canonical Tabs & Language Switcher */}
+      {/* Controls Bar: Audience Tabs & Language Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-stone-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/70">
         <Tabs
           tabs={[
-            { id: "ALL", label: `All Posts (${suggestions.length})` },
-            { id: "FOUNDER", label: `Founder Personal (${founderCount})` },
-            { id: "COMPANY", label: `Aganyu Company (${companyCount})` },
+            { id: "ALL", label: `All Comparisons (${suggestions.length})` },
+            { id: "SEEKERS", label: `Job Seekers (${seekersCount})` },
+            { id: "EMPLOYERS", label: `Employers & Hiring (${employersCount})` },
           ]}
           activeTab={activeTab}
           onChange={setActiveTab}
@@ -394,7 +548,7 @@ export default function GrowthDashboardClient() {
 
           <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-400 font-medium">
             <Clock size={13} />
-            <span>Africa/Blantyre</span>
+            <span>Sundays @ Africa/Blantyre</span>
           </div>
         </div>
       </div>
@@ -403,13 +557,13 @@ export default function GrowthDashboardClient() {
       {loading ? (
         <div className="py-24 text-center space-y-3 rounded-2xl border border-stone-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/70">
           <RefreshCw size={28} className="animate-spin mx-auto text-[#16324f] dark:text-slate-400" />
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading your content calendar & labor metrics...</p>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading weekly comparison creatives...</p>
         </div>
       ) : filteredSuggestions.length === 0 ? (
         <EmptyState
           icon={Calendar}
           title="No Editorial Posts Scheduled"
-          description="Click 'Generate New Plan' above to run market intelligence on recent job domain activity and build this week's posts."
+          description="Click 'Generate New Weekly Plan' above to build this week's comparison designs comparing Normal Job Boards with Aganyu."
           action={{
             label: "Generate First Plan",
             onClick: handleGeneratePlan,
@@ -418,206 +572,338 @@ export default function GrowthDashboardClient() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {filteredSuggestions.map((post) => (
-            <div
-              key={post.id}
-              className={`rounded-2xl border bg-white/90 p-5 dark:bg-slate-900/80 transition-all ${
-                post.status === "POSTED"
-                  ? "border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/10"
-                  : post.status === "DISMISSED"
-                  ? "border-stone-200 dark:border-slate-800 opacity-60"
-                  : "border-stone-200 dark:border-slate-800 hover:shadow-sm"
-              }`}
-            >
-              {/* Card Header: Slot, Account Tag & Pillar */}
-              <div className="flex items-center justify-between flex-wrap gap-2 pb-3.5 border-b border-stone-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#16324f] text-white dark:bg-slate-100 dark:text-slate-900">
-                    {post.scheduled_day} {post.scheduled_time}
-                  </span>
-                  <Badge
-                    variant={post.target_account === "FOUNDER" ? "blue" : "green"}
-                    className="text-[11px]"
-                  >
-                    {post.target_account === "FOUNDER" ? "Founder Personal" : "Aganyu Company"}
-                  </Badge>
-                  <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">
-                    {post.target_channel}
-                  </span>
-                </div>
+          {filteredSuggestions.map((post) => {
+            const audience = getAudience(post);
+            const creative = post.evidence_data?.comparisonCreative;
 
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  {post.content_pillar}
-                </span>
-              </div>
+            return (
+              <div
+                key={post.id}
+                className={`rounded-2xl border bg-white/95 p-5 dark:bg-slate-900/90 transition-all flex flex-col justify-between ${
+                  post.status === "POSTED"
+                    ? "border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/10"
+                    : post.status === "DISMISSED"
+                    ? "border-stone-200 dark:border-slate-800 opacity-60"
+                    : "border-stone-200 dark:border-slate-800 hover:shadow-md"
+                }`}
+              >
+                <div>
+                  {/* Card Header: Slot, Audience Badge, Archetype Tag */}
+                  <div className="flex items-center justify-between flex-wrap gap-2 pb-3.5 border-b border-stone-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#16324f] text-white dark:bg-slate-100 dark:text-slate-900">
+                        {post.scheduled_day} {post.scheduled_time}
+                      </span>
+                      <Badge
+                        variant={audience === "EMPLOYERS" ? "green" : "blue"}
+                        className="text-[11px] font-semibold"
+                      >
+                        {audience === "EMPLOYERS" ? "For Employers" : "For Job Seekers"}
+                      </Badge>
+                      <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">
+                        {post.target_channel}
+                      </span>
+                    </div>
 
-              {/* Hook */}
-              <div className="mt-3.5 space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Attention Hook</span>
-                <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                  &ldquo;{post.opening_hook}&rdquo;
-                </p>
-              </div>
+                    {creative?.archetype && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 dark:bg-slate-800 dark:text-slate-300 font-bold uppercase tracking-wider">
+                        {creative.archetype.replace("_", " ")}
+                      </span>
+                    )}
+                  </div>
 
-              {/* Proposed Caption (With Inline Edit Mode) */}
-              <div className="mt-3.5 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
-                    Proposed Social Copy
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {editingId === post.id ? (
-                      <>
+                  {/* Attention Hook */}
+                  <div className="mt-3.5 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Social Attention Hook</span>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                      &ldquo;{post.opening_hook}&rdquo;
+                    </p>
+                  </div>
+
+                  {/* LIVE VISUAL PREVIEW WIDGET: Normal Job Boards vs Aganyu */}
+                  {creative ? (
+                    <div className="mt-4 rounded-xl border border-stone-200 dark:border-slate-800 overflow-hidden shadow-xs bg-stone-50/50 dark:bg-slate-950/40">
+                      <div className="px-3.5 py-2.5 border-b border-stone-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Palette size={13} className="text-[#16324f] dark:text-blue-400" />
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate max-w-[280px]">
+                            {creative.headline || "Normal Job Boards vs Aganyu"}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-semibold text-slate-400 uppercase">Live Design Concept</span>
+                      </div>
+
+                      {/* Whiteboard / Split Comparison Layout */}
+                      <div className="p-3.5 grid grid-cols-2 gap-3 divide-x divide-stone-200 dark:divide-slate-800">
+                        {/* LEFT: Normal Job Boards (Pain) */}
+                        <div className="space-y-2 pr-1">
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                            <span>{creative.leftSide?.label || "Normal Job Boards"}</span>
+                          </div>
+
+                          <div className="space-y-1.5 pt-1">
+                            {creative.leftSide?.items?.map((item: any, i: number) => (
+                              <div key={i} className="text-[11px] text-slate-600 dark:text-slate-300">
+                                {typeof item === "string" ? (
+                                  <div className="flex items-start gap-1">
+                                    <span className="text-rose-500 font-bold shrink-0">✕</span>
+                                    <span>{item}</span>
+                                  </div>
+                                ) : (
+                                  <div>
+                                    <div className="text-[10px] font-bold text-slate-400 uppercase">{item.label}</div>
+                                    <div className="font-semibold text-rose-700 dark:text-rose-400">{item.value}</div>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* RIGHT: Aganyu System (Advantage) */}
+                        <div className="space-y-2 pl-3">
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            <span>{creative.rightSide?.label || "Aganyu Platform"}</span>
+                          </div>
+
+                          <div className="space-y-1.5 pt-1">
+                            {creative.rightSide?.items?.map((item: any, i: number) => (
+                              <div key={i} className="text-[11px] text-slate-700 dark:text-slate-200">
+                                {typeof item === "string" ? (
+                                  <div className="flex items-start gap-1">
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">✓</span>
+                                    <span className="font-medium">{item}</span>
+                                  </div>
+                                ) : (
+                                  <div>
+                                    <div className="text-[10px] font-bold text-slate-400 uppercase">{item.label}</div>
+                                    <div className="font-bold text-emerald-700 dark:text-emerald-400">{item.value}</div>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Design spec & Download Image actions */}
+                      <div className="px-3.5 py-2.5 bg-stone-100/70 dark:bg-slate-900/50 border-t border-stone-200 dark:border-slate-800 flex items-center justify-between text-xs flex-wrap gap-2">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 italic truncate max-w-[200px]">
+                          {creative.visualPromptOrDesignNotes || post.creative_brief}
+                        </span>
+                        
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleDownloadCardImage(post)}
+                            disabled={downloadingId === post.id}
+                            className="px-2.5 py-1 rounded-lg bg-[#16324f] hover:bg-[#1f4268] text-white text-[11px] font-bold flex items-center gap-1.5 transition-all shadow-2xs dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                            title="Export this comparison card directly as a 1080x1080 PNG image"
+                          >
+                            <Download size={12} className={downloadingId === post.id ? "animate-bounce" : ""} />
+                            <span>{downloadingId === post.id ? "Rendering..." : "Download Card (PNG)"}</span>
+                          </button>
+
+                          <button
+                            onClick={() => copyToClipboard(creative.visualPromptOrDesignNotes || post.creative_brief, post.id, "prompt")}
+                            className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:underline flex items-center gap-1"
+                          >
+                            {copiedPromptId === post.id ? (
+                              <>
+                                <Check size={11} className="text-emerald-600" />
+                                <span className="text-emerald-600">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={11} />
+                                <span>Canva Prompt</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    /* Fallback standard creative brief if spec not present */
+                    <div className="mt-3 rounded-xl border border-amber-200/90 bg-amber-50/50 p-3.5 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-amber-800 dark:text-amber-300">
+                        <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[10px]">
+                          <Palette size={13} />
+                          <span>Creative Design Brief</span>
+                        </div>
                         <button
-                          onClick={() => handleSaveEdit(post.id)}
-                          disabled={savingEdit}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1 transition-all"
+                          onClick={() => copyToClipboard(post.creative_brief, post.id, "brief")}
+                          className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1"
                         >
-                          <Save size={12} />
-                          <span>{savingEdit ? "Saving..." : "Save"}</span>
-                        </button>
-                        <button
-                          onClick={() => setEditingId(null)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                        >
-                          <X size={14} />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          onClick={() => {
-                            setEditingId(post.id);
-                            setEditCaption(post.proposed_caption);
-                          }}
-                          className="px-2 py-1 rounded-lg text-slate-600 hover:bg-stone-200/60 dark:text-slate-300 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors"
-                          title="Edit copy directly"
-                        >
-                          <Edit3 size={12} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          onClick={() => copyToClipboard(post.proposed_caption, post.id, false)}
-                          className="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-stone-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs"
-                        >
-                          {copiedId === post.id ? (
+                          {copiedBriefId === post.id ? (
                             <>
-                              <Check size={12} className="text-emerald-600" />
-                              <span className="text-emerald-600 font-bold">Copied</span>
+                              <Check size={11} className="text-emerald-600" />
+                              <span className="text-emerald-600">Copied</span>
                             </>
                           ) : (
                             <>
-                              <Copy size={12} />
-                              <span>Copy Text</span>
+                              <Copy size={11} />
+                              <span>Copy Brief</span>
                             </>
                           )}
                         </button>
-                      </>
-                    )}
-                  </div>
-                </div>
+                      </div>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed italic">
+                        {post.creative_brief}
+                      </p>
+                    </div>
+                  )}
 
-                {editingId === post.id ? (
-                  <textarea
-                    value={editCaption}
-                    onChange={(e) => setEditCaption(e.target.value)}
-                    rows={6}
-                    className="w-full text-xs font-sans leading-relaxed rounded-lg border border-stone-300 bg-white p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#16324f] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                  />
-                ) : (
-                  <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto pr-1">
-                    {post.proposed_caption}
-                  </p>
-                )}
+                  {/* Proposed Social Caption */}
+                  <div className="mt-3.5 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                        Social Post Copy (Ready to Publish)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {editingId === post.id ? (
+                          <>
+                            <button
+                              onClick={() => handleSaveEdit(post.id)}
+                              disabled={savingEdit}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1 transition-all"
+                            >
+                              <Save size={12} />
+                              <span>{savingEdit ? "Saving..." : "Save"}</span>
+                            </button>
+                            <button
+                              onClick={() => setEditingId(null)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                            >
+                              <X size={14} />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setEditingId(post.id);
+                                setEditCaption(post.proposed_caption);
+                              }}
+                              className="px-2 py-1 rounded-lg text-slate-600 hover:bg-stone-200/60 dark:text-slate-300 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                              title="Edit copy directly"
+                            >
+                              <Edit3 size={12} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              onClick={() => handleCopyPostPack(post)}
+                              className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-[#16324f] hover:bg-blue-100 dark:bg-blue-950/40 dark:border-blue-900/50 dark:text-blue-300 text-xs font-bold flex items-center gap-1 transition-all shadow-2xs"
+                              title="Copy complete ready-to-post package: hook, caption, CTA, and hashtags"
+                            >
+                              {copiedPackId === post.id ? (
+                                <>
+                                  <Check size={12} className="text-emerald-600 dark:text-emerald-400" />
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">Pack Copied!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Share2 size={12} />
+                                  <span>Copy Post Pack</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              onClick={() => copyToClipboard(post.proposed_caption, post.id, "text")}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-stone-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs"
+                            >
+                              {copiedId === post.id ? (
+                                <>
+                                  <Check size={12} className="text-emerald-600" />
+                                  <span className="text-emerald-600 font-bold">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} />
+                                  <span>Copy Text</span>
+                                </>
+                              )}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
 
-                {post.hashtags?.length > 0 && (
-                  <div className="text-[11px] font-semibold text-[#16324f] dark:text-blue-400 pt-1">
-                    {post.hashtags.join(" ")}
-                  </div>
-                )}
-              </div>
-
-              {/* Creative Brief (For Canva / Figma Design) */}
-              <div className="mt-3 rounded-xl border border-amber-200/90 bg-amber-50/50 p-3.5 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-amber-800 dark:text-amber-300">
-                  <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[10px]">
-                    <Palette size={13} />
-                    <span>Creative Brief (Canva / Figma)</span>
-                  </div>
-                  <button
-                    onClick={() => copyToClipboard(post.creative_brief, post.id, true)}
-                    className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1"
-                  >
-                    {copiedBriefId === post.id ? (
-                      <>
-                        <Check size={11} className="text-emerald-600" />
-                        <span className="text-emerald-600">Copied</span>
-                      </>
+                    {editingId === post.id ? (
+                      <textarea
+                        value={editCaption}
+                        onChange={(e) => setEditCaption(e.target.value)}
+                        rows={6}
+                        className="w-full text-xs font-sans leading-relaxed rounded-lg border border-stone-300 bg-white p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#16324f] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      />
                     ) : (
-                      <>
-                        <Copy size={11} />
-                        <span>Copy Brief</span>
-                      </>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto pr-1">
+                        {post.proposed_caption}
+                      </p>
                     )}
-                  </button>
-                </div>
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed italic">
-                  {post.creative_brief}
-                </p>
-              </div>
 
-              {/* Card Footer: Status & Actions */}
-              <div className="mt-4 pt-3.5 border-t border-stone-100 dark:border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-400 font-medium">Status:</span>
-                  <span
-                    className={`font-bold ${
-                      post.status === "POSTED"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : post.status === "DISMISSED"
-                        ? "text-slate-400"
-                        : "text-amber-600 dark:text-amber-400"
-                    }`}
-                  >
-                    {post.status}
-                  </span>
+                    {post.hashtags?.length > 0 && (
+                      <div className="text-[11px] font-semibold text-[#16324f] dark:text-blue-400 pt-1">
+                        {post.hashtags.join(" ")}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setRegenModalId(post.id);
-                      setRegenInstruction("");
-                    }}
-                    className="h-8 px-2.5 rounded-xl border border-stone-200 text-slate-700 hover:bg-stone-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                    title="Regenerate this specific slot"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Regenerate</span>
-                  </button>
-
-                  {post.status !== "POSTED" && (
-                    <button
-                      onClick={() => handleStatusUpdate(post.id, "POSTED")}
-                      className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
+                {/* Card Footer: Status & Actions */}
+                <div className="mt-4 pt-3.5 border-t border-stone-100 dark:border-slate-800 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-slate-400 font-medium">Status:</span>
+                    <span
+                      className={`font-bold ${
+                        post.status === "POSTED"
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : post.status === "DISMISSED"
+                          ? "text-slate-400"
+                          : "text-amber-600 dark:text-amber-400"
+                      }`}
                     >
-                      <Check size={13} strokeWidth={2.5} />
-                      <span>Mark Posted</span>
-                    </button>
-                  )}
+                      {post.status}
+                    </span>
+                  </div>
 
-                  {post.status !== "DISMISSED" && (
+                  <div className="flex items-center gap-2">
                     <button
-                      onClick={() => handleStatusUpdate(post.id, "DISMISSED")}
-                      className="h-8 px-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-semibold transition-colors"
+                      onClick={() => {
+                        setRegenModalId(post.id);
+                        setRegenInstruction("");
+                      }}
+                      className="h-8 px-2.5 rounded-xl border border-stone-200 text-slate-700 hover:bg-stone-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                      title="Regenerate this specific slot with a fresh comparison"
                     >
-                      Dismiss
+                      <RotateCcw size={12} />
+                      <span>Regenerate</span>
                     </button>
-                  )}
+
+                    {post.status !== "POSTED" && (
+                      <button
+                        onClick={() => handleStatusUpdate(post.id, "POSTED")}
+                        className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
+                      >
+                        <Check size={13} strokeWidth={2.5} />
+                        <span>Mark Posted</span>
+                      </button>
+                    )}
+
+                    {post.status !== "DISMISSED" && (
+                      <button
+                        onClick={() => handleStatusUpdate(post.id, "DISMISSED")}
+                        className="h-8 px-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-semibold transition-colors"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -628,7 +914,7 @@ export default function GrowthDashboardClient() {
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-slate-800">
               <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-sm">
                 <RotateCcw size={16} className="text-[#16324f] dark:text-blue-400" />
-                <span>Regenerate This Slot</span>
+                <span>Regenerate Comparison Slot</span>
               </div>
               <button
                 onClick={() => setRegenModalId(null)}
@@ -639,13 +925,13 @@ export default function GrowthDashboardClient() {
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Give optional custom instructions to tailor this specific post (e.g., &quot;Make it more reflective&quot;, &quot;Focus on NGO Finance roles&quot;, or &quot;Emphasize remote opportunities in Malawi&quot;).
+              Give optional custom instructions to tailor this comparison (e.g. &quot;Use Whiteboard format with Wait Time vs Outcome&quot;, &quot;Contrast WhatsApp group job listings vs Aganyu&quot;, or &quot;Focus on Accounting & Tech roles in Malawi&quot;).
             </p>
 
             <textarea
               value={regenInstruction}
               onChange={(e) => setRegenInstruction(e.target.value)}
-              placeholder="Custom instructions (optional)..."
+              placeholder="e.g. Make it a whiteboard comparison with 3 quick metrics..."
               rows={3}
               className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#16324f] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
@@ -670,7 +956,7 @@ export default function GrowthDashboardClient() {
                 ) : (
                   <>
                     <Sparkles size={13} />
-                    <span>Regenerate Slot</span>
+                    <span>Regenerate Design</span>
                   </>
                 )}
               </button>

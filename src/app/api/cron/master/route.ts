@@ -33,10 +33,10 @@ export async function GET(req: Request) {
         'cleanup-system'
     ];
 
-    // Monday run: Execute Growth Agent Content Planner
-    // In UTC / Africa/Blantyre, Monday corresponds to getUTCDay() === 1
-    const isMonday = new Date().getUTCDay() === 1;
-    if (isMonday) {
+    // Sunday run: Execute Growth Agent Content Planner to prepare the week's creative comparisons
+    // In UTC / Africa/Blantyre, Sunday corresponds to getUTCDay() === 0
+    const isSunday = new Date().getUTCDay() === 0;
+    if (isSunday) {
         endpoints.push('growth-agent-planner');
     }
 

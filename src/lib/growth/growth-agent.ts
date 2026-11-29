@@ -2,16 +2,44 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getMarketIntelligence, MarketIntelligenceSummary } from "./market-intelligence";
 
+export type CreativeArchetype = "WHITEBOARD" | "BEFORE_NOW" | "METAPHOR" | "CHECKLIST" | "INBOX_VS_DASHBOARD";
+
+export interface ComparisonMetricItem {
+  label: string;
+  value: string;
+}
+
+export interface ComparisonCreativeSpec {
+  archetype: CreativeArchetype;
+  headline: string;
+  subheadline?: string;
+  targetAudience: "SEEKERS" | "EMPLOYERS";
+  leftSide: {
+    label: string; // e.g. "Normal Job Boards / The Old Way"
+    badgeColor: "rose" | "stone";
+    items: string[] | ComparisonMetricItem[];
+  };
+  rightSide: {
+    label: string; // e.g. "Aganyu System / Modern Matching"
+    badgeColor: "emerald" | "blue";
+    items: string[] | ComparisonMetricItem[];
+  };
+  visualPromptOrDesignNotes: string; // Actionable instructions for Canva/Figma/DALL-E
+  suggestedAspectRatio?: "1:1" | "4:5" | "16:9";
+}
+
 export interface GeneratedPostSlot {
-  targetAccount: "FOUNDER" | "COMPANY";
+  targetAccount: "COMPANY"; // Focused 100% on Company social pages
+  targetAudience: "SEEKERS" | "EMPLOYERS";
   targetChannel: "LINKEDIN" | "FACEBOOK" | "GENERAL";
   scheduledDay: "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
-  scheduledTime: string; // e.g. "08:00"
+  scheduledTime: string; // e.g. "08:30"
   contentPillar: string;
   openingHook: string;
   coreMessage: string;
   proposedCaption: string;
-  creativeBrief: string; // Instructions for Canva / offline graphic design
+  creativeBrief: string; // Text description
+  comparisonCreative: ComparisonCreativeSpec; // Structured visual comparison data
   callToAction: string;
   hashtags: string[];
 }
@@ -28,8 +56,9 @@ export type LanguageMode = "ENGLISH" | "BILINGUAL";
 /**
  * Executes a Growth Agent content planning run:
  * 1. Collects deterministic hiring & domain frequency data.
- * 2. Uses Gemini to formulate strategic "What to post" & "When to post" recommendations.
- * 3. Saves the suggestions and creative briefs to Supabase for admin review.
+ * 2. Uses Gemini to formulate high-converting comparison creatives (Normal Job Boards vs Aganyu).
+ * 3. Rotates between Job Seekers and Employers across the full week.
+ * 4. Saves the suggestions and visual comparison specifications to Supabase for admin review.
  */
 export async function runGrowthAgentPlanner(
   runType: "WEEKLY" | "MANUAL" = "MANUAL",
@@ -76,66 +105,93 @@ export async function runGrowthAgentPlanner(
 
     const languageInstruction = languageMode === "BILINGUAL"
       ? "LANGUAGE STYLE: Use Bilingual communication (English with natural, relatable Chichewa idioms, greetings, and expressions where fitting, especially for Facebook and community-oriented posts)."
-      : "LANGUAGE STYLE: Clear, articulate English with localized Malawian context.";
+      : "LANGUAGE STYLE: Clear, articulate English with localized Malawian context (Blantyre, Lilongwe, Zomba, Mzuzu).";
 
-    // 2. Formulate Prompt with Real Data Constraints
+    // Randomize archetype seeds for weekly variation
+    const currentWeekNumber = Math.ceil(new Date().getDate() / 7);
+    const focusDomainsStr = market.topDomains.slice(0, 4).map(d => `${d.domainName} (${d.jobCount} roles)`).join(", ");
+    const focusRolesStr = market.topJobTitles.slice(0, 5).map(r => r.title).join(", ");
+
+    // 2. Formulate Prompt with Real Data Constraints & Creative Archetypes
     const prompt = `
-You are the Chief Growth & Content Strategist for Aganyu (an innovative employment marketplace & career platform in Malawi).
-Your mission is to produce a comprehensive weekly social media content schedule ("What to post" and "When to post") for two distinct voices:
-1. FOUNDER PERSONAL BRAND (Emmanuel Nyang'azie / Founder): First-person, authentic startup lessons, building in public, insights from Malawian labor data, engineering decisions, and founder reflections.
-2. AGANYU OFFICIAL COMPANY ACCOUNT: Authoritative, customer-focused, platform education, labor market insights, employer conversion, and professional opportunity updates.
+You are the Chief Creative Director and Growth Strategist for Aganyu (the premier employment marketplace and career matchmaking platform in Malawi).
+Your mission is to generate the entire upcoming week's social media content calendar (Monday to Sunday) exclusively for the AGANYU OFFICIAL COMPANY SOCIAL CHANNELS (LinkedIn, Facebook, Instagram/X).
+
+GOAL OF EVERY POST:
+Every single post must compellingly demonstrate WHY JOB SEEKERS AND EMPLOYERS SHOULD CHOOSE AGANYU OVER NORMAL/TRADITIONAL JOB BOARDS.
+Contrast the friction, wasted hours, and broken mechanics of "Normal Job Boards / Traditional Methods" (email inboxes flooded with 400 unvetted PDFs, newspaper cutouts, WhatsApp rumor chains, ATS black holes, applicant ghosting) with the efficiency, verification, and precision of "Aganyu System" (verified qualifications, pre-screened shortlists, automated matchmaking, 24-48h response).
 
 ${languageInstruction}
 
-REAL VERIFIED PLATFORM DATA (LAST 30 DAYS):
-- Total Active Jobs: ${market.totalActiveJobs}
-- New Jobs in Period: ${market.newJobsInPeriod}
-- Verified Employers: ${market.verifiedEmployersCount}
-- Top In-Demand Disciplines/Domains: ${JSON.stringify(market.topDomains.slice(0, 5))}
-- Top In-Demand Job Titles: ${JSON.stringify(market.topJobTitles.slice(0, 7))}
+WEEKLY ROTATION SEED:
+- Week Cycle: #${currentWeekNumber}
+- Active platform domains to reference in copy & examples: ${focusDomainsStr || "Accounting, Information Technology, Operations, Healthcare, Sales"}
+- High-demand roles: ${focusRolesStr || "Accountant, Full Stack Developer, Operations Associate, Marketing Officer"}
+- Total active verified roles: ${market.totalActiveJobs}
+- Verified employers: ${market.verifiedEmployersCount}
 
-SCHEDULE RULES (AFRICA/BLANTYRE LOCAL TIME):
-FOUNDER SCHEDULE (4 posts):
-- Monday 08:00 (Founder reflection / weekly startup direction)
-- Tuesday 12:15 (Technology, data or entrepreneurship insight from Malawian labor trends)
-- Wednesday 08:00 (Building in public: engineering, product decisions, matching quality)
-- Friday 08:00 (Weekly progress, transparent wins & challenges)
+AUDIENCE SPLIT & SCHEDULE (AFRICA/BLANTYRE LOCAL TIME):
+Create exactly 6 high-impact slots for the week, evenly alternating between Employers and Job Seekers:
+1. Monday 08:30 (Target: EMPLOYERS) -> Focus: CV Inbox Flood vs Verified Shortlists. Archetype: "WHITEBOARD"
+2. Tuesday 10:00 (Target: SEEKERS) -> Focus: Applying to 50 jobs & getting ghosted vs Verified skill matching on Aganyu. Archetype: "BEFORE_NOW"
+3. Wednesday 11:00 (Target: EMPLOYERS) -> Focus: Cost and friction of outdated job boards / WhatsApp groups vs Aganyu structured hiring. Archetype: "METAPHOR"
+4. Thursday 10:00 (Target: SEEKERS) -> Focus: One-size-fits-all CVs rejected by ATS vs Direct discovery on Aganyu. Archetype: "BEFORE_NOW" or "CHECKLIST"
+5. Friday 09:30 (Target: EMPLOYERS) -> Focus: Time-to-hire turnaround (Weeks vs 48 hours) for high-demand Malawian talent. Archetype: "WHITEBOARD"
+6. Saturday 10:00 (Target: SEEKERS) -> Focus: Passive career upgrade (Let employers find your verified profile over the weekend). Archetype: "METAPHOR" or "INBOX_VS_DASHBOARD"
 
-COMPANY SCHEDULE (4 posts):
-- Monday 10:00 (Product value, candidate discovery education & how qualifications match)
-- Tuesday 09:00 (Deep, actionable Employer Recruitment Advice tied directly to the trending domains)
-- Thursday 10:00 (Deep, practical Job Seeker Career & Application Advice for in-demand roles)
-- Friday 10:00 (Employer conversion & weekly hiring landscape summary)
+CREATIVE DESIGN ARCHETYPES (Inspired by Viral SaaS & Contrast Graphics):
+- "WHITEBOARD": Like a handwritten dry-erase board split vertically. Left side: "Normal Job Boards" (red outline) with metrics like Wait Time (3-5 weeks), Outcome (400 random PDFs), Price/Effort (15 HR hours wasted). Right side: "Aganyu" (green circle) with Wait Time (24-48 hours), Outcome (Top 3 vetted matches), Price/Effort (Zero manual screening).
+- "BEFORE_NOW": Clean modern layout with floating comparison badges. Left/Top card: "BEFORE / Normal Board" (One CV sent 50 times -> Filtered out / Ghosted). Right/Bottom card: "NOW / Aganyu" (Skill-verified profile -> Employer direct contact -> Hired).
+- "METAPHOR": Visual metaphor (e.g. 500 applicants waiting in an endless line at a locked door labeled 'Email Application' vs a clean express entryway labeled 'Aganyu Verified Portal').
+- "CHECKLIST": A strikethrough comparison checklist (Old way: Red 'X' marks vs Aganyu way: Green checkmarks).
+- "INBOX_VS_DASHBOARD": A chaotic unread inbox of 300 attachments vs Aganyu's structured candidate match cards.
 
-IMPORTANT INSTRUCTIONS FOR TACTICAL DEPTH & VOICE:
-1. DEEP TACTICAL TIPS FOR EMPLOYERS:
-   - Do NOT give surface-level generic tips (like "hire good people").
-   - Give deep, actionable advice based on the top domains. For example: If Accounting or Tech is trending, explain how to structure technical assessments, write clear qualification requirements, evaluate local vs regional experience, reduce time-to-hire, and screen applicants effectively using Aganyu.
-2. DEEP TACTICAL TIPS FOR JOB SEEKERS:
-   - Provide concrete career guidance for the roles actually in demand (e.g. how candidates in the top domains should structure their CV qualifications, highlight verified skills, ace domain-specific interviews, or prepare for common requirements).
-3. FOUNDER VOICE:
-   - Grounded, thoughtful, first-person startup insights connecting technology to local Malawian market realities.
-4. CREATIVE BRIEF FOR OFFLINE DESIGN:
-   - For EVERY post, include a detailed "creativeBrief" for offline graphic designers (Canva/Figma), describing:
-     a) Recommended Visual Format (e.g. 1:1 Carousel of 3 slides, Step-by-Step Infographic, or Data Stat Card).
-     b) Exact Headline and Sub-points to put on the slides.
-     c) Visual aesthetic: Aganyu branding colors (Clean Blue/White), icons, or diagram suggestions.
-- Output ONLY valid JSON matching this exact structure:
+MAKE EVERY POST FRESH:
+Vary the headlines, metrics, and domain examples so designs change noticeably every other week. Never output identical text across runs.
+
+Output ONLY valid JSON matching this exact structure:
 {
-  "summary": "Brief executive summary of this week's content focus and dominant labor market themes",
+  "summary": "Executive summary of this week's creative comparison theme and market angle",
   "slots": [
     {
-      "targetAccount": "FOUNDER" | "COMPANY",
+      "targetAccount": "COMPANY",
+      "targetAudience": "SEEKERS" | "EMPLOYERS",
       "targetChannel": "LINKEDIN" | "FACEBOOK" | "GENERAL",
       "scheduledDay": "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday",
-      "scheduledTime": "08:00",
-      "contentPillar": "Short pillar name",
-      "openingHook": "First 1-2 attention grabbing sentences",
-      "coreMessage": "Core takeaway for the reader",
-      "proposedCaption": "Complete post body ready to post",
-      "creativeBrief": "Detailed instructions for designing the image/carousel off-platform in Canva/Figma",
-      "callToAction": "Clear next action",
-      "hashtags": ["#Aganyu", "#Malawi", "..."]
+      "scheduledTime": "08:30",
+      "contentPillar": "Short pillar name (e.g. Speed to Hire, Anti-Ghosting, Quality Matching)",
+      "openingHook": "First 1-2 attention grabbing sentences for the social feed",
+      "coreMessage": "Core comparison takeaway",
+      "proposedCaption": "Full social post body including clear breakdown, benefits of Aganyu, and relevant Malawian context",
+      "creativeBrief": "Summary instructions for graphic designer in Canva/Figma",
+      "comparisonCreative": {
+        "archetype": "WHITEBOARD" | "BEFORE_NOW" | "METAPHOR" | "CHECKLIST" | "INBOX_VS_DASHBOARD",
+        "headline": "Bold graphic title (e.g. Hiring in Malawi: Normal Job Boards vs Aganyu)",
+        "subheadline": "Optional subtitle",
+        "targetAudience": "SEEKERS" | "EMPLOYERS",
+        "leftSide": {
+          "label": "Normal Job Boards",
+          "badgeColor": "rose",
+          "items": [
+            { "label": "Wait Time", "value": "3 to 6 weeks" },
+            { "label": "CV Quality", "value": "90% unvetted" },
+            { "label": "Result", "value": "Inbox chaos" }
+          ]
+        },
+        "rightSide": {
+          "label": "Aganyu Platform",
+          "badgeColor": "emerald",
+          "items": [
+            { "label": "Wait Time", "value": "24 to 48 hours" },
+            { "label": "CV Quality", "value": "Verified skills & criteria" },
+            { "label": "Result", "value": "Targeted shortlist" }
+          ]
+        },
+        "visualPromptOrDesignNotes": "Detailed visual layout instructions for Canva, Figma, or AI image generator",
+        "suggestedAspectRatio": "1:1"
+      },
+      "callToAction": "Clear next action (e.g. Post a job or complete your Aganyu profile)",
+      "hashtags": ["#Aganyu", "#MalawiHiring", "#JobSearchMalawi"]
     }
   ]
 }
@@ -151,7 +207,7 @@ IMPORTANT INSTRUCTIONS FOR TACTICAL DEPTH & VOICE:
     if (suggestions.length > 0) {
       const dbRows = suggestions.map((slot) => ({
         run_id: runId,
-        target_account: slot.targetAccount,
+        target_account: "COMPANY",
         target_channel: slot.targetChannel || "LINKEDIN",
         content_pillar: slot.contentPillar || "Growth",
         scheduled_day: slot.scheduledDay,
@@ -162,6 +218,8 @@ IMPORTANT INSTRUCTIONS FOR TACTICAL DEPTH & VOICE:
         proposed_caption: slot.proposedCaption,
         creative_brief: slot.creativeBrief,
         evidence_data: {
+          targetAudience: slot.targetAudience,
+          comparisonCreative: slot.comparisonCreative,
           topDomains: market.topDomains.slice(0, 3),
           totalActiveJobs: market.totalActiveJobs,
         },
@@ -178,7 +236,7 @@ IMPORTANT INSTRUCTIONS FOR TACTICAL DEPTH & VOICE:
       .from("growth_agent_runs")
       .update({
         status: "COMPLETED",
-        summary: parsed.summary || "Weekly content plan generated successfully.",
+        summary: parsed.summary || "Weekly comparison content plan generated successfully.",
         metrics_snapshot: market,
         completed_at: new Date().toISOString(),
       })
@@ -242,15 +300,17 @@ export async function regenerateSinglePostSlot(
     },
   });
 
+  const existingAudience = existing.evidence_data?.targetAudience || (existing.content_pillar?.toLowerCase().includes("employer") ? "EMPLOYERS" : "SEEKERS");
+
   const prompt = `
-You are rewriting a single social media post slot for Aganyu's content schedule.
-TARGET ACCOUNT: ${existing.target_account}
+You are rewriting a single comparison social media post slot for Aganyu's official company channels.
+TARGET AUDIENCE: ${existingAudience}
 DAY & TIME: ${existing.scheduled_day} at ${existing.scheduled_time}
 PREVIOUS PILLAR: ${existing.content_pillar}
 PREVIOUS HOOK: ${existing.opening_hook}
 PREVIOUS CAPTION: ${existing.proposed_caption}
 
-${userCustomInstruction ? `USER SPECIFIC REVISION INSTRUCTION: "${userCustomInstruction}"` : "Please produce a fresh, engaging, high-impact alternative version."}
+${userCustomInstruction ? `USER SPECIFIC REVISION INSTRUCTION: "${userCustomInstruction}"` : "Please produce a fresh, engaging, high-impact comparison contrasting Normal Job Boards with Aganyu."}
 
 LANGUAGE STYLE: ${languageMode === "BILINGUAL" ? "Bilingual (English with natural, relatable Chichewa expressions/idioms)" : "Articulate English with authentic Malawian context"}
 
@@ -258,17 +318,42 @@ MARKET CONTEXT (Top Domains: ${JSON.stringify(market.topDomains.slice(0, 3))}, T
 
 Output ONLY valid JSON matching this structure:
 {
-  "targetAccount": "${existing.target_account}",
-  "targetChannel": "${existing.target_channel}",
+  "targetAccount": "COMPANY",
+  "targetAudience": "${existingAudience}",
+  "targetChannel": "${existing.target_channel || "LINKEDIN"}",
   "scheduledDay": "${existing.scheduled_day}",
   "scheduledTime": "${existing.scheduled_time}",
   "contentPillar": "${existing.content_pillar}",
   "openingHook": "First 1-2 attention grabbing sentences",
   "coreMessage": "Core takeaway for the reader",
-  "proposedCaption": "Complete rewritten post body ready to post",
-  "creativeBrief": "Detailed instructions for designing the image/carousel off-platform in Canva/Figma",
+  "proposedCaption": "Complete rewritten post body comparing Normal Job Boards to Aganyu",
+  "creativeBrief": "Instructions for graphic designer in Canva/Figma",
+  "comparisonCreative": {
+    "archetype": "WHITEBOARD" | "BEFORE_NOW" | "METAPHOR" | "CHECKLIST" | "INBOX_VS_DASHBOARD",
+    "headline": "Bold graphic title comparing Normal Job Boards vs Aganyu",
+    "subheadline": "Optional subtitle",
+    "targetAudience": "${existingAudience}",
+    "leftSide": {
+      "label": "Normal Job Boards",
+      "badgeColor": "rose",
+      "items": [
+        { "label": "Metric/Item 1", "value": "Old way pain" },
+        { "label": "Metric/Item 2", "value": "Old way pain" }
+      ]
+    },
+    "rightSide": {
+      "label": "Aganyu System",
+      "badgeColor": "emerald",
+      "items": [
+        { "label": "Metric/Item 1", "value": "Aganyu advantage" },
+        { "label": "Metric/Item 2", "value": "Aganyu advantage" }
+      ]
+    },
+    "visualPromptOrDesignNotes": "Detailed instructions for Canva or AI image generation",
+    "suggestedAspectRatio": "1:1"
+  },
   "callToAction": "Clear next action",
-  "hashtags": ["#Aganyu", "#Malawi"]
+  "hashtags": ["#Aganyu", "#MalawiHiring"]
 }
 `;
 
@@ -276,6 +361,12 @@ Output ONLY valid JSON matching this structure:
   const parsed: GeneratedPostSlot = JSON.parse(result.response.text());
 
   // Update in database
+  const updatedEvidence = {
+    ...(existing.evidence_data || {}),
+    targetAudience: parsed.targetAudience,
+    comparisonCreative: parsed.comparisonCreative,
+  };
+
   await supabase
     .from("growth_agent_suggestions")
     .update({
@@ -283,6 +374,7 @@ Output ONLY valid JSON matching this structure:
       core_message: parsed.coreMessage,
       proposed_caption: parsed.proposedCaption,
       creative_brief: parsed.creativeBrief,
+      evidence_data: updatedEvidence,
       call_to_action: parsed.callToAction,
       hashtags: parsed.hashtags,
       updated_at: new Date().toISOString(),
@@ -291,4 +383,5 @@ Output ONLY valid JSON matching this structure:
 
   return parsed;
 }
+
 
