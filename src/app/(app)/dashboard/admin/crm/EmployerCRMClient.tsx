@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { Badge, PageHeader } from "@/components/dashboard/ui";
+import { Badge, PageHeader, SearchInput } from "@/components/dashboard/ui";
 import {
     Send, Mail, Building2, Loader2, MessageCircle, Pencil,
-    X, Globe, MapPin, Briefcase, Link2, FileText, BarChart2,
+    X, Globe, MapPin, Briefcase, Link2, FileText, BarChart2, Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +15,8 @@ type CRMProfile = {
     status: string;
     priority: "LOW" | "MEDIUM" | "HIGH" | string;
     engagement_score?: number | null;
+    last_activity_at?: string | null;
+    updated_at?: string | null;
     employer?: {
         id?: string;
         company_name?: string | null;
@@ -24,6 +27,7 @@ type CRMProfile = {
         recruitment_url?: string | null;
         description?: string | null;
         account_type?: string | null;
+        claim_token_expires_at?: string | null;
     } | null;
 };
 
@@ -367,16 +371,223 @@ function EditLeadDrawer({
     );
 }
 
+/** Slide-over drawer for creating a new sourced CRM lead */
+function NewLeadDrawer({
+    onClose,
+    onCreated,
+}: {
+    onClose: () => void;
+    onCreated: () => void;
+}) {
+    const [saving, setSaving] = useState(false);
+    const firstInputRef = useRef<HTMLInputElement>(null);
+    const [form, setForm] = useState({
+        companyName: "",
+        industry: "",
+        location: "",
+        website: "",
+        recruitmentEmail: "",
+        recruitmentUrl: "",
+        description: "",
+    });
+
+    useEffect(() => {
+        const id = setTimeout(() => firstInputRef.current?.focus(), 80);
+        return () => clearTimeout(id);
+    }, []);
+
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+        document.addEventListener("keydown", handler);
+        return () => document.removeEventListener("keydown", handler);
+    }, [onClose]);
+
+    const set = (field: keyof typeof form) => (
+        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    ) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+    const handleCreate = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!form.companyName.trim()) {
+            toast.error("Company name is required.");
+            return;
+        }
+        setSaving(true);
+        try {
+            const res = await apiFetch("/api/admin/employers/lead", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(form),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to create lead");
+            if (data.alreadyExisted) {
+                toast.info(data.message || "Employer already exists.");
+            } else {
+                toast.success(data.message || "Employer lead created!");
+            }
+            onCreated();
+            onClose();
+        } catch (err: any) {
+            toast.error(err.message || "Failed to create lead");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <>
+            <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+            <aside
+                className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl dark:bg-slate-900 overflow-hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="New Employer Lead"
+            >
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-4">
+                    <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/50">
+                            <Plus size={15} className="text-indigo-600 dark:text-indigo-400" />
+                        </span>
+                        <div>
+                            <h2 className="text-sm font-bold text-slate-900 dark:text-white">New Employer Lead</h2>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">Add a sourced employer to the CRM pipeline</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 transition"
+                        aria-label="Close drawer"
+                    >
+                        <X size={16} />
+                    </button>
+                </div>
+
+                <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-y-auto">
+                    <div className="space-y-4 px-5 py-5">
+                        <div>
+                            <label className={labelClass}><Briefcase size={11} className="inline mr-1" />Company Name *</label>
+                            <input ref={firstInputRef} type="text" className={inputClass} value={form.companyName} onChange={set("companyName")} placeholder="e.g. Airtel Malawi" required />
+                        </div>
+                        <div>
+                            <label className={labelClass}><Briefcase size={11} className="inline mr-1" />Industry</label>
+                            <input type="text" className={inputClass} value={form.industry} onChange={set("industry")} placeholder="e.g. Telecommunications" />
+                        </div>
+                        <div>
+                            <label className={labelClass}><MapPin size={11} className="inline mr-1" />Location</label>
+                            <input type="text" className={inputClass} value={form.location} onChange={set("location")} placeholder="e.g. Lilongwe, Malawi" />
+                        </div>
+                        <div>
+                            <label className={labelClass}><Globe size={11} className="inline mr-1" />Company Website</label>
+                            <input type="url" className={inputClass} value={form.website} onChange={set("website")} placeholder="https://example.com" />
+                        </div>
+                        <div>
+                            <label className={labelClass}><Mail size={11} className="inline mr-1" />Recruitment / HR Email</label>
+                            <input type="email" className={inputClass} value={form.recruitmentEmail} onChange={set("recruitmentEmail")} placeholder="hr@example.com" />
+                        </div>
+                        <div>
+                            <label className={labelClass}><Link2 size={11} className="inline mr-1" />Career Portal URL</label>
+                            <input type="url" className={inputClass} value={form.recruitmentUrl} onChange={set("recruitmentUrl")} placeholder="https://careers.example.com" />
+                        </div>
+                        <div>
+                            <label className={labelClass}><FileText size={11} className="inline mr-1" />Description</label>
+                            <textarea rows={3} className={`${inputClass} resize-none`} value={form.description} onChange={set("description")} placeholder="Brief description of the employer..." />
+                        </div>
+                    </div>
+
+                    <div className="mt-auto border-t border-slate-200 dark:border-slate-700 px-5 py-4 flex gap-3">
+                        <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+                            Cancel
+                        </button>
+                        <button type="submit" disabled={saving} className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition">
+                            {saving ? <><Loader2 size={14} className="animate-spin" /> Creating...</> : "Create Lead"}
+                        </button>
+                    </div>
+                </form>
+            </aside>
+        </>
+    );
+}
+
 export default function EmployerCRMClient({ initialProfiles }: { initialProfiles: CRMProfile[] }) {
+    const router = useRouter();
     const [profiles, setProfiles] = useState(initialProfiles);
     const [editingProfile, setEditingProfile] = useState<CRMProfile | null>(null);
+    const [creatingLead, setCreatingLead] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [priorityFilter, setPriorityFilter] = useState<string>("ALL");
+    const [accountTypeFilter, setAccountTypeFilter] = useState<string>("ALL");
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [bulkSending, setBulkSending] = useState(false);
+    const [columnLimits, setColumnLimits] = useState<Record<string, number>>({});
+
+    const toggleSelect = (id: string) => {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const sendBulkInvites = async () => {
+        const targets = profiles.filter(
+            (p) => selectedIds.has(p.id) && p.employer?.account_type === "LEAD" && p.employer?.id && p.employer?.recruitment_email
+        );
+        if (targets.length === 0) {
+            toast.error("Selected leads must have a recruitment email to send bulk invites.");
+            return;
+        }
+        setBulkSending(true);
+        let sent = 0;
+        for (const p of targets) {
+            try {
+                const res = await apiFetch("/api/admin/employers/claim-invite", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        employerId: p.employer!.id,
+                        recipientEmail: p.employer!.recruitment_email!.trim().toLowerCase(),
+                    }),
+                });
+                if (res.ok) sent++;
+            } catch {
+                // continue with remaining
+            }
+        }
+        setBulkSending(false);
+        setSelectedIds(new Set());
+        toast.success(`Sent ${sent} of ${targets.length} claim invitations.`);
+        router.refresh();
+    };
+
+    useEffect(() => {
+        setProfiles(initialProfiles);
+    }, [initialProfiles]);
+
+    const filteredProfiles = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return profiles.filter((profile) => {
+            if (priorityFilter !== "ALL" && profile.priority !== priorityFilter) return false;
+            if (accountTypeFilter === "LEAD" && profile.employer?.account_type !== "LEAD") return false;
+            if (accountTypeFilter === "REGISTERED" && profile.employer?.account_type === "LEAD") return false;
+            if (!q) return true;
+            return (
+                (profile.employer?.company_name || "").toLowerCase().includes(q) ||
+                (profile.employer?.industry || "").toLowerCase().includes(q) ||
+                (profile.employer?.location || "").toLowerCase().includes(q) ||
+                (profile.employer?.recruitment_email || "").toLowerCase().includes(q)
+            );
+        });
+    }, [profiles, searchQuery, priorityFilter, accountTypeFilter]);
 
     const profilesByStatus = useMemo(
         () => STATUSES.map((status) => ({
             status,
-            profiles: profiles.filter((profile) => profile.status === status),
+            profiles: filteredProfiles.filter((profile) => profile.status === status),
         })),
-        [profiles]
+        [filteredProfiles]
     );
 
     const onDragStart = (e: React.DragEvent, id: string) => {
@@ -471,7 +682,8 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
 
     const copyWhatsAppMessage = (profile: CRMProfile) => {
         const company = profile.employer?.company_name || "your organization";
-        const message = `Hello ${company} Team,\n\nWe are from Aganyu (https://aganyu.com), Malawi's talent platform. We noticed your open vacancies and featured them to connect you with qualified Malawian professionals.\n\nYou can claim your official company profile to review applicants and manage listings directly here:\nhttps://aganyu.com/register?role=employer&company=${encodeURIComponent(company)}\n\nLooking forward to supporting your hiring!`;
+        const origin = typeof window !== "undefined" ? window.location.origin : "https://aganyu.com";
+        const message = `Hello ${company} Team,\n\nWe are from Aganyu (${origin}), Malawi's talent platform. We noticed your open vacancies and featured them to connect you with qualified Malawian professionals.\n\nYou can claim your official company profile to review applicants and manage listings directly here:\n${origin}/register?role=employer&company=${encodeURIComponent(company)}\n\nLooking forward to supporting your hiring!`;
         navigator.clipboard.writeText(message);
         toast.success("WhatsApp outreach template copied to clipboard!");
     };
@@ -483,7 +695,62 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
 
     return (
         <div className="space-y-6 pb-20">
-            <PageHeader title="Employer CRM Pipeline" subtitle="Manage employer relationships and lifecycle status." />
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <PageHeader title="Employer CRM Pipeline" subtitle="Manage employer relationships and lifecycle status." />
+                <div className="flex items-center gap-2 shrink-0">
+                    {selectedIds.size > 0 && (
+                        <button
+                            type="button"
+                            onClick={sendBulkInvites}
+                            disabled={bulkSending}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300 transition"
+                        >
+                            {bulkSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                            Send Bulk Invites ({selectedIds.size})
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setCreatingLead(true)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+                    >
+                        <Plus size={14} /> New Lead
+                    </button>
+                </div>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex-1">
+                    <SearchInput
+                        placeholder="Search company, industry, location, or email..."
+                        value={searchQuery}
+                        onChange={setSearchQuery}
+                    />
+                </div>
+                <div className="flex items-center gap-2">
+                    <select
+                        value={priorityFilter}
+                        onChange={(e) => setPriorityFilter(e.target.value)}
+                        aria-label="Filter by priority"
+                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                        <option value="ALL">All Priorities</option>
+                        <option value="HIGH">High Priority</option>
+                        <option value="MEDIUM">Medium Priority</option>
+                        <option value="LOW">Low Priority</option>
+                    </select>
+                    <select
+                        value={accountTypeFilter}
+                        onChange={(e) => setAccountTypeFilter(e.target.value)}
+                        aria-label="Filter by account type"
+                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                        <option value="ALL">All Types</option>
+                        <option value="LEAD">Leads Only</option>
+                        <option value="REGISTERED">Registered Only</option>
+                    </select>
+                </div>
+            </div>
 
             <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
                 {profilesByStatus.map(({ status, profiles: columnProfiles }) => (
@@ -503,7 +770,14 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
                                     No employers
                                 </div>
                             ) : (
-                                columnProfiles.map((profile) => (
+                                <>
+                                {columnProfiles.slice(0, columnLimits[status] || 15).map((profile) => {
+                                    const isExpired = Boolean(
+                                        profile.employer?.account_type === "LEAD" &&
+                                        profile.employer?.claim_token_expires_at &&
+                                        new Date(profile.employer.claim_token_expires_at).getTime() < Date.now()
+                                    );
+                                    return (
                                     <article
                                         key={profile.id}
                                         draggable
@@ -512,13 +786,29 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
                                     >
                                         {/* Company Name + badges + edit button */}
                                         <div className="flex items-start justify-between gap-2">
-                                            <p className="text-sm font-semibold text-slate-900 dark:text-white leading-tight">
-                                                {profile.employer?.company_name || "Unknown employer"}
-                                            </p>
+                                            <div className="flex items-start gap-2 min-w-0">
+                                                {profile.employer?.account_type === "LEAD" && (
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedIds.has(profile.id)}
+                                                        onChange={() => toggleSelect(profile.id)}
+                                                        aria-label={`Select ${profile.employer?.company_name || "lead"}`}
+                                                        className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                    />
+                                                )}
+                                                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-tight truncate">
+                                                    {profile.employer?.company_name || "Unknown employer"}
+                                                </p>
+                                            </div>
                                             <div className="flex shrink-0 items-center gap-1">
                                                 {profile.employer?.account_type === "LEAD" && (
                                                     <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                                                         <Building2 size={9} /> Lead
+                                                    </span>
+                                                )}
+                                                {isExpired && (
+                                                    <span className="inline-flex items-center text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                                                        Invite Expired
                                                     </span>
                                                 )}
                                                 {/* Edit button — available on all profiles */}
@@ -554,6 +844,11 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
                                             <span className="text-xs text-slate-400">
                                                 Score {profile.engagement_score ?? 0}
                                             </span>
+                                            {(profile.last_activity_at || profile.updated_at) && (
+                                                <span className="ml-auto text-[10px] text-slate-400">
+                                                    {new Date(profile.last_activity_at || profile.updated_at!).toLocaleDateString()}
+                                                </span>
+                                            )}
                                         </div>
 
                                         {/* Status Selector */}
@@ -595,7 +890,18 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
                                             </div>
                                         )}
                                     </article>
-                                ))
+                                    );
+                                })}
+                                {columnProfiles.length > (columnLimits[status] || 15) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setColumnLimits((prev) => ({ ...prev, [status]: (prev[status] || 15) + 15 }))}
+                                        className="w-full rounded-lg border border-dashed border-slate-300 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 transition"
+                                    >
+                                        Show more ({columnProfiles.length - (columnLimits[status] || 15)} remaining)
+                                    </button>
+                                )}
+                                </>
                             )}
                         </div>
                     </section>
@@ -608,6 +914,14 @@ export default function EmployerCRMClient({ initialProfiles }: { initialProfiles
                     profile={editingProfile}
                     onClose={() => setEditingProfile(null)}
                     onSaved={handleEditSaved}
+                />
+            )}
+
+            {/* New Lead Drawer */}
+            {creatingLead && (
+                <NewLeadDrawer
+                    onClose={() => setCreatingLead(false)}
+                    onCreated={() => router.refresh()}
                 />
             )}
         </div>
