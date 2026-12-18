@@ -79,13 +79,9 @@ function SeekerLayoutInner({ children }: { children: React.ReactNode }) {
                     ) : (
                         <Link href="/dashboard/seeker/subscription" className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1 text-xs font-bold text-white shadow-md shadow-amber-500/20 hover:bg-amber-600 transition-all active:scale-95">
                             <Sparkles size={13} />
-                            <span>Upgrade MWK 1,000</span>
+                            <span>Premium</span>
                         </Link>
                     )}
-                    <div className="hidden h-6 w-px bg-stone-200 dark:bg-slate-800 md:block"></div>
-                    <Link href="/dashboard/seeker/profile" className="flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#16324f] px-4 text-xs font-semibold text-white transition-colors hover:opacity-90 sm:px-5 sm:text-sm">
-                        <span className="hidden sm:inline">Edit profile</span><span className="sm:hidden">Profile</span>
-                    </Link>
                 </>
             }
         >
