@@ -30,7 +30,7 @@ export async function GET(req: Request) {
         const today = new Date().toISOString().split('T')[0];
 
         // 1. Expire jobs where the deadline has passed
-        const { data: expiredJobs, error } = await supabase
+        const { data: deadlineExpiredJobs, error } = await supabase
             .from("jobs")
             .update({ status: 'EXPIRED' })
             .eq('status', 'ACTIVE')
@@ -41,6 +41,22 @@ export async function GET(req: Request) {
             console.error("[CRON] Expire Jobs error:", error);
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
+
+        // 2. Auto-expire stale ACTIVE jobs older than 45 days with no deadline
+        const staleCutoff = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: staleExpiredJobs, error: staleError } = await supabase
+            .from("jobs")
+            .update({ status: 'EXPIRED' })
+            .eq('status', 'ACTIVE')
+            .is('deadline', null)
+            .lt('created_at', staleCutoff)
+            .select("id, title, employer_id");
+
+        if (staleError) {
+            console.error("[CRON] Expire Stale Jobs error:", staleError);
+        }
+
+        const expiredJobs = [...(deadlineExpiredJobs || []), ...(staleExpiredJobs || [])];
 
         // Email employers notifying them their job has expired
         if (expiredJobs && expiredJobs.length > 0 && process.env.RESEND_API_KEY) {

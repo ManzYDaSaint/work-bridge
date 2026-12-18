@@ -196,7 +196,22 @@ Output ONLY valid JSON matching this exact structure:
   ]
 }
 `;
-    const result = await model.generateContent(prompt);
+    let result: any;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        result = await model.generateContent(prompt);
+        break;
+      } catch (genErr: any) {
+        const msg = (genErr?.message || "").toLowerCase();
+        const isTransient =
+          msg.includes("503") ||
+          msg.includes("429") ||
+          msg.includes("high demand") ||
+          msg.includes("rate limit");
+        if (!isTransient || attempt === 3) throw genErr;
+        await new Promise((r) => setTimeout(r, attempt * 1500));
+      }
+    }
     const rawResponse = result.response.text();
     
     // Clean markdown code blocks if model wrapped JSON in ```json ... ```
@@ -217,32 +232,50 @@ Output ONLY valid JSON matching this exact structure:
 
     const suggestions: GeneratedPostSlot[] = parsed.slots || parsed.suggestions || [];
 
-    // 3. Persist suggestions in database
-    if (suggestions.length > 0) {
-      const dbRows = suggestions.map((slot) => ({
-        run_id: runId,
-        target_account: "COMPANY",
-        target_channel: slot.targetChannel || "LINKEDIN",
-        content_pillar: slot.contentPillar || "Growth",
-        scheduled_day: slot.scheduledDay,
-        scheduled_time: slot.scheduledTime,
-        timezone: "Africa/Blantyre",
-        opening_hook: slot.openingHook,
-        core_message: slot.coreMessage,
-        proposed_caption: slot.proposedCaption,
-        creative_brief: slot.creativeBrief,
-        evidence_data: {
-          targetAudience: slot.targetAudience,
-          comparisonCreative: slot.comparisonCreative,
-          topDomains: market.topDomains.slice(0, 3),
-          totalActiveJobs: market.totalActiveJobs,
-        },
-        hashtags: slot.hashtags || [],
-        call_to_action: slot.callToAction,
-        status: "SUGGESTED",
-      }));
+    if (suggestions.length === 0) {
+      throw new Error("[GrowthAgent] Gemini returned 0 post suggestions.");
+    }
 
-      await supabase.from("growth_agent_suggestions").insert(dbRows);
+    const appendUtmToCta = (cta: string, channel: string): string => {
+      const source = (channel || "social").toLowerCase();
+      const utm = `utm_source=${source}&utm_medium=social&utm_campaign=growth_agent`;
+      if (!cta) return `https://aganyu.com?${utm}`;
+      if (cta.includes("utm_source=")) return cta;
+      return cta.replace(/https?:\/\/[^\s)]+/gi, (url) =>
+        url.includes("?") ? `${url}&${utm}` : `${url}?${utm}`
+      );
+    };
+
+    // 3. Persist suggestions in database
+    const dbRows = suggestions.map((slot) => ({
+      run_id: runId,
+      target_account: "COMPANY",
+      target_channel: slot.targetChannel || "LINKEDIN",
+      content_pillar: slot.contentPillar || "Growth",
+      scheduled_day: slot.scheduledDay,
+      scheduled_time: slot.scheduledTime,
+      timezone: "Africa/Blantyre",
+      opening_hook: slot.openingHook,
+      core_message: slot.coreMessage,
+      proposed_caption: slot.proposedCaption,
+      creative_brief: slot.creativeBrief,
+      evidence_data: {
+        targetAudience: slot.targetAudience,
+        comparisonCreative: slot.comparisonCreative,
+        topDomains: market.topDomains.slice(0, 3),
+        totalActiveJobs: market.totalActiveJobs,
+      },
+      hashtags: slot.hashtags || [],
+      call_to_action: appendUtmToCta(slot.callToAction, slot.targetChannel || "LINKEDIN"),
+      status: "SUGGESTED",
+    }));
+
+    const { error: insertError } = await supabase
+      .from("growth_agent_suggestions")
+      .insert(dbRows);
+
+    if (insertError) {
+      throw new Error(`[GrowthAgent] Failed to save suggestions: ${insertError.message}`);
     }
 
     // 4. Update run record

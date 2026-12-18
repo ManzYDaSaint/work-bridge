@@ -22,6 +22,45 @@ export async function GET(request: Request) {
 
     try {
         const now = new Date().toISOString();
+        const inTwoDays = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+        const inThreeDays = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+
+        // 0. Send 3-day renewal reminders (in-platform notifications)
+        const { data: expiringSeekers } = await supabase
+            .from("premium_subscriptions")
+            .select("seeker_id, ends_at")
+            .eq("status", "ACTIVE")
+            .gte("ends_at", inTwoDays)
+            .lt("ends_at", inThreeDays);
+
+        if (expiringSeekers && expiringSeekers.length > 0) {
+            const seekerNotifs = expiringSeekers.map((s) => ({
+                user_id: s.seeker_id,
+                type: "SUBSCRIPTION_RENEWAL",
+                title: "Your Aganyu Premium expires in 3 days",
+                message: "Renew your PayChangu subscription to keep receiving instant WhatsApp job alerts.",
+                link: "/dashboard/seeker/billing",
+            }));
+            await supabase.from("notifications").insert(seekerNotifs);
+        }
+
+        const { data: expiringEmployers } = await supabase
+            .from("employers")
+            .select("id, company_name, plan_expires_at")
+            .eq("plan", "PRO")
+            .gte("plan_expires_at", inTwoDays)
+            .lt("plan_expires_at", inThreeDays);
+
+        if (expiringEmployers && expiringEmployers.length > 0) {
+            const empNotifs = expiringEmployers.map((e) => ({
+                user_id: e.id,
+                type: "SUBSCRIPTION_RENEWAL",
+                title: "Your Employer Pro plan expires in 3 days",
+                message: "Renew via PayChangu to keep unlimited Talent Pools and Candidate Scorecards.",
+                link: "/dashboard/employer/billing",
+            }));
+            await supabase.from("notifications").insert(empNotifs);
+        }
 
         // 1. Fetch active subscriptions that have passed their ends_at date
         const { data: expiredSubs, error: fetchErr } = await supabase

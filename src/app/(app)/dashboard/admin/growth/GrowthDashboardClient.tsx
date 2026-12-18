@@ -102,6 +102,7 @@ export default function GrowthDashboardClient() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [market, setMarket] = useState<MarketIntelligenceSummary | null>(null);
   const [activeTab, setActiveTab] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
   const [languageMode, setLanguageMode] = useState<"ENGLISH" | "BILINGUAL">("ENGLISH");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedBriefId, setCopiedBriefId] = useState<string | null>(null);
@@ -158,6 +159,35 @@ export default function GrowthDashboardClient() {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleExportWeeklyCaptions = () => {
+    if (suggestions.length === 0) return;
+    const content = suggestions
+      .map((s) => {
+        const tags = (s.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ");
+        return [
+          `=== ${s.scheduled_day.toUpperCase()} (${s.scheduled_time}) | ${s.target_channel} | ${s.evidence_data?.targetAudience || "GENERAL"} ===`,
+          `Hook: ${s.opening_hook}`,
+          "",
+          s.proposed_caption,
+          "",
+          `CTA: ${s.call_to_action}`,
+          tags ? `Hashtags: ${tags}` : "",
+          "------------------------------------------------------------",
+        ]
+          .filter((line) => line !== undefined)
+          .join("\n");
+      })
+      .join("\n\n");
+
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `aganyu-weekly-captions-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleStatusUpdate = async (id: string, status: "POSTED" | "DISMISSED" | "APPROVED") => {
@@ -444,8 +474,10 @@ export default function GrowthDashboardClient() {
   };
 
   const filteredSuggestions = suggestions.filter((s) => {
-    if (activeTab === "ALL") return true;
-    return getAudience(s) === activeTab;
+    const matchesAudience = activeTab === "ALL" || getAudience(s) === activeTab;
+    const matchesStatus =
+      statusFilter === "ACTIVE" ? s.status !== "DISMISSED" : s.status === statusFilter;
+    return matchesAudience && matchesStatus;
   });
 
   const seekersCount = suggestions.filter((s) => getAudience(s) === "SEEKERS").length;
@@ -506,16 +538,40 @@ export default function GrowthDashboardClient() {
         </div>
       )}
 
+      {/* Failed Run Banner */}
+      {latestRun?.status === "FAILED" && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-900/50 dark:bg-rose-950/20 flex items-start gap-3.5">
+          <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/40 flex items-center justify-center text-rose-700 dark:text-rose-300 shrink-0 mt-0.5">
+            <AlertCircle size={16} />
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+              Last Growth Run Failed
+            </p>
+            <p className="text-xs font-medium text-rose-700/90 dark:text-rose-300/90 leading-relaxed">
+              {latestRun.error_message || "An unknown error occurred during generation."}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Strategic Focus Banner */}
       {latestRun?.summary && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 flex items-start gap-3.5">
           <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-[#16324f] dark:text-blue-300 shrink-0 mt-0.5">
             <Sparkles size={16} />
           </div>
-          <div className="space-y-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#16324f] dark:text-blue-300">
-              Weekly Creative Direction & Market Contrast
-            </p>
+          <div className="space-y-1 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#16324f] dark:text-blue-300">
+                Weekly Creative Direction & Market Contrast
+              </p>
+              {latestRun.completed_at && (
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Generated {new Date(latestRun.completed_at).toLocaleString()}
+                </span>
+              )}
+            </div>
             <p className="text-xs font-medium text-slate-700 dark:text-slate-300 leading-relaxed">
               {latestRun.summary}
             </p>
@@ -535,7 +591,29 @@ export default function GrowthDashboardClient() {
           onChange={setActiveTab}
         />
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by post status"
+            className="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none"
+          >
+            <option value="ACTIVE">Active (Hide Dismissed)</option>
+            <option value="SUGGESTED">Suggested</option>
+            <option value="APPROVED">Approved</option>
+            <option value="POSTED">Posted</option>
+            <option value="DISMISSED">Dismissed</option>
+          </select>
+          {suggestions.length > 0 && (
+            <button
+              onClick={handleExportWeeklyCaptions}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-stone-50 dark:hover:bg-slate-700/70 transition-colors"
+              title="Download all weekly captions, CTAs, and hashtags as a single .txt file"
+            >
+              <Download size={13} />
+              <span>Export Captions (.txt)</span>
+            </button>
+          )}
           {/* Language Toggle */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-slate-800 border border-stone-200 dark:border-slate-700">
             <Languages size={13} className="ml-1.5 text-slate-400" />
