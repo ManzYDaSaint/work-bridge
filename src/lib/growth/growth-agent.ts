@@ -246,29 +246,39 @@ Output ONLY valid JSON matching this exact structure:
       );
     };
 
+    const normalizeChannel = (ch?: string): "LINKEDIN" | "FACEBOOK" | "GENERAL" => {
+      const upper = (ch || "").toUpperCase();
+      if (upper.includes("LINKEDIN")) return "LINKEDIN";
+      if (upper.includes("FACEBOOK")) return "FACEBOOK";
+      return "GENERAL";
+    };
+
     // 3. Persist suggestions in database
-    const dbRows = suggestions.map((slot) => ({
-      run_id: runId,
-      target_account: "COMPANY",
-      target_channel: slot.targetChannel || "LINKEDIN",
-      content_pillar: slot.contentPillar || "Growth",
-      scheduled_day: slot.scheduledDay,
-      scheduled_time: slot.scheduledTime,
-      timezone: "Africa/Blantyre",
-      opening_hook: slot.openingHook,
-      core_message: slot.coreMessage,
-      proposed_caption: slot.proposedCaption,
-      creative_brief: slot.creativeBrief,
-      evidence_data: {
-        targetAudience: slot.targetAudience,
-        comparisonCreative: slot.comparisonCreative,
-        topDomains: market.topDomains.slice(0, 3),
-        totalActiveJobs: market.totalActiveJobs,
-      },
-      hashtags: slot.hashtags || [],
-      call_to_action: appendUtmToCta(slot.callToAction, slot.targetChannel || "LINKEDIN"),
-      status: "SUGGESTED",
-    }));
+    const dbRows = suggestions.map((slot) => {
+      const channel = normalizeChannel(slot.targetChannel);
+      return {
+        run_id: runId,
+        target_account: "COMPANY",
+        target_channel: channel,
+        content_pillar: slot.contentPillar || "Growth",
+        scheduled_day: slot.scheduledDay,
+        scheduled_time: slot.scheduledTime,
+        timezone: "Africa/Blantyre",
+        opening_hook: slot.openingHook,
+        core_message: slot.coreMessage,
+        proposed_caption: slot.proposedCaption,
+        creative_brief: slot.creativeBrief,
+        evidence_data: {
+          targetAudience: slot.targetAudience,
+          comparisonCreative: slot.comparisonCreative,
+          topDomains: market.topDomains.slice(0, 3),
+          totalActiveJobs: market.totalActiveJobs,
+        },
+        hashtags: slot.hashtags || [],
+        call_to_action: appendUtmToCta(slot.callToAction, channel),
+        status: "SUGGESTED",
+      };
+    });
 
     const { error: insertError } = await supabase
       .from("growth_agent_suggestions")
