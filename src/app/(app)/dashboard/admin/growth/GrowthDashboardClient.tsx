@@ -190,6 +190,43 @@ export default function GrowthDashboardClient() {
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyForFigma = async (post: Suggestion) => {
+    const c = post.evidence_data?.comparisonCreative;
+    const formatItems = (items: any[] = []) =>
+      items
+        .map((item) =>
+          typeof item === "string" ? `• ${item}` : `• ${item.label}: ${item.value}`
+        )
+        .join("\n");
+
+    const text = [
+      `HEADLINE: ${c?.headline || post.opening_hook}`,
+      c?.subheadline ? `SUBHEADLINE: ${c.subheadline}` : null,
+      `ASPECT RATIO: ${c?.suggestedAspectRatio || "1:1"} | ARCHETYPE: ${c?.archetype || "SPLIT"}`,
+      "",
+      `[LEFT: ${c?.leftSide?.label || "Normal Job Boards"}]`,
+      formatItems(c?.leftSide?.items),
+      "",
+      `[RIGHT: ${c?.rightSide?.label || "Aganyu Platform"}]`,
+      formatItems(c?.rightSide?.items),
+      "",
+      c?.visualPromptOrDesignNotes ? `DESIGN NOTES: ${c.visualPromptOrDesignNotes}` : null,
+      "",
+      `--- CAPTION (${post.target_channel}) ---`,
+      post.proposed_caption,
+      `CTA: ${post.call_to_action}`,
+      (post.hashtags || []).length
+        ? `HASHTAGS: ${post.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")}`
+        : null,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+
+    await navigator.clipboard.writeText(text);
+    setCopiedBriefId(post.id);
+    setTimeout(() => setCopiedBriefId(null), 2000);
+  };
+
   const handleStatusUpdate = async (id: string, status: "POSTED" | "DISMISSED" | "APPROVED") => {
     try {
       const res = await fetch(`/api/admin/growth/${id}`, {
@@ -335,6 +372,7 @@ export default function GrowthDashboardClient() {
       ctx.fillRect(0, 0, size, size);
 
       // 2. Subtle top bar / brand pill
+      ctx.beginPath();
       ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
       ctx.roundRect(80, 70, 920, 60, 16);
       ctx.fill();
@@ -344,8 +382,10 @@ export default function GrowthDashboardClient() {
       ctx.fillText("AGANYU PLATFORM", 110, 108);
 
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "500 20px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(getAudience(post) === "EMPLOYERS" ? "RECRUITMENT INTELLIGENCE" : "CAREER OPPORTUNITY INTELLIGENCE", 700, 108);
+      ctx.font = "500 18px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(getAudience(post) === "EMPLOYERS" ? "RECRUITMENT INTELLIGENCE" : "CAREER OPPORTUNITY INTELLIGENCE", 970, 108);
+      ctx.textAlign = "left";
 
       // 3. Bold Headline
       ctx.fillStyle = "#ffffff";
@@ -359,6 +399,7 @@ export default function GrowthDashboardClient() {
       const boxH = 680;
 
       // LEFT BOX: The Old Way (Rose/Red)
+      ctx.beginPath();
       ctx.fillStyle = "rgba(244, 63, 94, 0.08)";
       ctx.strokeStyle = "rgba(244, 63, 94, 0.35)";
       ctx.lineWidth = 3;
@@ -367,12 +408,13 @@ export default function GrowthDashboardClient() {
       ctx.stroke();
 
       // Left Pill
+      ctx.beginPath();
       ctx.fillStyle = "#f43f5e";
       ctx.roundRect(110, boxY + 30, 240, 46, 12);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(creative.leftSide?.label || "Normal Job Boards", 130, boxY + 60);
+      ctx.fillText(creative.leftSide?.label || "Normal Job Boards", 130, boxY + 60, 200);
 
       // Left Items
       let curY = boxY + 120;
@@ -398,6 +440,7 @@ export default function GrowthDashboardClient() {
       });
 
       // RIGHT BOX: Aganyu Platform (Emerald/Green)
+      ctx.beginPath();
       ctx.fillStyle = "rgba(16, 185, 129, 0.12)";
       ctx.strokeStyle = "rgba(16, 185, 129, 0.4)";
       ctx.lineWidth = 3;
@@ -406,12 +449,13 @@ export default function GrowthDashboardClient() {
       ctx.stroke();
 
       // Right Pill
+      ctx.beginPath();
       ctx.fillStyle = "#10b981";
       ctx.roundRect(590, boxY + 30, 240, 46, 12);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(creative.rightSide?.label || "Aganyu Platform", 610, boxY + 60);
+      ctx.fillText(creative.rightSide?.label || "Aganyu Platform", 610, boxY + 60, 200);
 
       // Right Items
       curY = boxY + 120;
@@ -724,7 +768,14 @@ export default function GrowthDashboardClient() {
                             {creative.headline || "Normal Job Boards vs Aganyu"}
                           </span>
                         </div>
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase">Live Design Concept</span>
+                        <button
+                          onClick={() => handleCopyForFigma(post)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold uppercase bg-white dark:bg-slate-800 border border-stone-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-stone-100 dark:hover:bg-slate-700 transition-colors"
+                          title="Copy headline, left/right bullets, design notes, and caption for Figma"
+                        >
+                          {copiedBriefId === post.id ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                          <span>{copiedBriefId === post.id ? "Copied for Figma" : "Copy for Figma"}</span>
+                        </button>
                       </div>
 
                       {/* Whiteboard / Split Comparison Layout */}
