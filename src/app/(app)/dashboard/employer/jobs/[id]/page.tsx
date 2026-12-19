@@ -8,7 +8,7 @@ import {
     Calendar, ExternalLink, Clock, Sparkles, Building2,
     Mail, Phone, MessageSquare, Globe, FileText, Award,
     CheckCircle2, Copy, Check, BarChart3, AlertTriangle,
-    Zap, Share2, X, QrCode, RefreshCw, Activity, Share
+    Zap, Share2, X, QrCode, RefreshCw, Activity, Share, DollarSign
 } from "lucide-react";
 import { Badge } from "@/components/dashboard/ui";
 import Link from "next/link";
@@ -305,7 +305,7 @@ export default function JobDetailPage() {
                             )}
                             {job.salary_range && (
                                 <span className="flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
-                                    💰 {job.salary_range}
+                                    <DollarSign size={13} /> {job.salary_range}
                                 </span>
                             )}
                         </div>
@@ -356,10 +356,10 @@ export default function JobDetailPage() {
                 </div>
 
                 {/* Sub-Navigation Tabs */}
-                <div className="mt-8 flex border-b border-stone-200 dark:border-slate-800">
+                <div className="mt-8 flex overflow-x-auto border-b border-stone-200 dark:border-slate-800">
                     <button
                         onClick={() => setActiveTab("overview")}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition ${
                             activeTab === "overview"
                                 ? "border-[#16324f] text-[#16324f] dark:border-indigo-400 dark:text-indigo-400"
                                 : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
@@ -369,7 +369,7 @@ export default function JobDetailPage() {
                     </button>
                     <button
                         onClick={() => setActiveTab("pipeline")}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition ${
                             activeTab === "pipeline"
                                 ? "border-[#16324f] text-[#16324f] dark:border-indigo-400 dark:text-indigo-400"
                                 : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
@@ -379,7 +379,7 @@ export default function JobDetailPage() {
                     </button>
                     <button
                         onClick={() => setActiveTab("analytics")}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition ${
                             activeTab === "analytics"
                                 ? "border-[#16324f] text-[#16324f] dark:border-indigo-400 dark:text-indigo-400"
                                 : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"

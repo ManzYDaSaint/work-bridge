@@ -130,6 +130,7 @@ function JobListRow({
                         workMode={job.work_mode}
                         salaryRange={job.salary_range}
                         jobType={job.type}
+                        placement="bottom"
                     />
                     <button
                         type="button"

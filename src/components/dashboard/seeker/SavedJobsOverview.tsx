@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Bookmark, Trash2, MapPin, Building2, ExternalLink, Banknote } from "lucide-react";
+import { AlertCircle, Bookmark, Clock, Trash2, MapPin, Building2, ExternalLink, Banknote } from "lucide-react";
 import { PageHeader, EmptyState, Badge, SearchInput } from "@/components/dashboard/ui";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ export default function SavedJobsOverview({ savedEntries, appliedJobIds }: Saved
         try {
             const res = await fetch("/api/seeker/saved-jobs", { 
                 method: "POST", 
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ jobId }) 
             });
             if (res.ok) {
@@ -70,17 +71,26 @@ export default function SavedJobsOverview({ savedEntries, appliedJobIds }: Saved
         const diffDays = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
         if (diffDays < 0) {
-            return <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/50 dark:border-rose-900/40">🔴 Closed</span>;
+            return (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/50 bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/40 dark:text-rose-400">
+                    <AlertCircle size={11} /> Closed
+                </span>
+            );
         }
         if (diffDays <= 3) {
-            return <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 dark:border-amber-900/40 animate-pulse">⏳ {diffDays} {diffDays === 1 ? "day" : "days"} left</span>;
+            return (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/50 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-400">
+                    <Clock size={11} /> {diffDays} {diffDays === 1 ? "day" : "days"} left
+                </span>
+            );
         }
         return <span className="inline-flex items-center text-[10px] font-semibold text-slate-400 dark:text-slate-500">Closes in {diffDays}d</span>;
     };
 
+    const appliedSavedCount = savedEntries.filter(({ job }) => job && appliedJobIds.has(job.id)).length;
     const summaryCards = [
         { label: "Saved Roles", value: savedEntries.length, tone: "border-amber-200 bg-amber-50/50 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300" },
-        { label: "Already Applied", value: Array.from(appliedJobIds).length, tone: "border-emerald-200 bg-emerald-50/50 text-emerald-900 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:text-emerald-300" },
+        { label: "Already Applied", value: appliedSavedCount, tone: "border-emerald-200 bg-emerald-50/50 text-emerald-900 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:text-emerald-300" },
         { label: "Ready to Act", value: savedEntries.filter(({ job }) => job && !appliedJobIds.has(job.id)).length, tone: "border-sky-200 bg-sky-50/50 text-sky-900 dark:border-sky-900/40 dark:bg-sky-950/20 dark:text-sky-300" },
     ];
 
@@ -147,25 +157,31 @@ export default function SavedJobsOverview({ savedEntries, appliedJobIds }: Saved
                                         </div>
 
                                         <button
+                                            type="button"
                                             onClick={() => handleRemove(job_id)}
-                                            className="rounded-xl border border-stone-200/80 p-2 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:text-slate-500 dark:hover:border-rose-900 dark:hover:bg-rose-950/30 dark:hover:text-rose-400 transition"
+                                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200/80 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:text-slate-500 dark:hover:border-rose-900 dark:hover:bg-rose-950/30 dark:hover:text-rose-400"
                                             title="Remove from saved"
+                                            aria-label="Remove from saved"
                                         >
-                                            <Trash2 size={14} />
+                                            <Trash2 size={15} />
                                         </button>
                                     </div>
 
                                     {/* Role Title & Employer */}
                                     <div>
-                                        <h3
-                                            onClick={() => job && setSelectedJob(job)}
-                                            className={cn(
-                                                "text-base font-bold tracking-tight text-slate-900 line-clamp-1 dark:text-white transition-colors",
-                                                job ? "cursor-pointer group-hover:text-[#16324f] dark:group-hover:text-amber-400" : "text-slate-400 dark:text-slate-500"
-                                            )}
-                                        >
-                                            {job?.title || "Position no longer active"}
-                                        </h3>
+                                        {job ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedJob(job)}
+                                                className="text-left text-base font-bold tracking-tight text-slate-900 line-clamp-2 transition-colors group-hover:text-[#16324f] dark:text-white dark:group-hover:text-amber-400"
+                                            >
+                                                {job.title}
+                                            </button>
+                                        ) : (
+                                            <h3 className="text-base font-bold tracking-tight text-slate-400 line-clamp-2 dark:text-slate-500">
+                                                Position no longer active
+                                            </h3>
+                                        )}
                                         <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                                             <Building2 size={12} className="shrink-0" />
                                             <span>{job ? companyName : "This role was filled or unlisted."}</span>
@@ -194,18 +210,21 @@ export default function SavedJobsOverview({ savedEntries, appliedJobIds }: Saved
                                 {/* Footer Action */}
                                 {job && (
                                     <div className="flex items-center gap-2 border-t border-stone-100 pt-3.5 dark:border-slate-800">
-                                        <button
-                                            onClick={() => setSelectedJob(job)}
-                                            className="flex-1 rounded-2xl border border-stone-200 bg-stone-50 py-2 text-center text-xs font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 transition"
-                                        >
-                                            View Details
-                                        </button>
-                                        <button
-                                            onClick={() => setSelectedJob(job)}
-                                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#16324f] py-2 text-xs font-bold text-white transition hover:bg-[#16324f]/90 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
-                                        >
-                                            {isApplied ? "Applied" : "Apply Now"} <ExternalLink size={13} />
-                                        </button>
+                                        {isApplied ? (
+                                            <button
+                                                onClick={() => setSelectedJob(job)}
+                                                className="flex-1 rounded-2xl border border-stone-200 bg-stone-50 py-2 text-center text-xs font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+                                            >
+                                                View Details
+                                            </button>
+                                        ) : (
+                                            <button
+                                                onClick={() => setSelectedJob(job)}
+                                                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#16324f] py-2 text-xs font-bold text-white transition hover:bg-[#16324f]/90 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
+                                            >
+                                                Review & Apply <ExternalLink size={13} />
+                                            </button>
+                                        )}
                                     </div>
                                 )}
                             </div>

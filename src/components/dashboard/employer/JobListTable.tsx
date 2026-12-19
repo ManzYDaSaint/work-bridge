@@ -122,7 +122,7 @@ export default function JobListTable({
             )}
 
             <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/70">
-                <div className="grid grid-cols-1 gap-2 border-b border-stone-200/70 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:border-slate-800 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_auto]">
+                <div className="hidden grid-cols-1 gap-2 border-b border-stone-200/70 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:border-slate-800 sm:grid sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_auto]">
                     <span>Role</span>
                     <span>Status</span>
                     <span className="sm:text-right">Actions</span>
@@ -137,8 +137,8 @@ export default function JobListTable({
                         {filteredJobs.map((job) => (
                         <div key={job.id} className="grid grid-cols-1 gap-4 border-b border-stone-200/70 px-4 py-4 last:border-b-0 dark:border-slate-800 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_auto] sm:items-center">
                             <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{job.title}</p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <p className="line-clamp-2 text-sm font-semibold text-slate-900 dark:text-white">{job.title}</p>
                                     {job.display_company_name && (
                                         <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
                                             {job.display_company_name}
@@ -159,13 +159,14 @@ export default function JobListTable({
                                 </span>
                             </div>
 
-                            <div className="flex items-center gap-2 sm:justify-end">
+                            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                                 {job.status === "EXPIRED" && (
                                     <button
                                         onClick={() => setRepostJobId(job.id)}
                                         disabled={reposting === job.id}
-                                        className="rounded-xl border border-stone-200 p-2 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
+                                        className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
                                         title="Repost"
+                                        aria-label="Repost job"
                                     >
                                         {reposting === job.id ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                                     </button>
@@ -174,8 +175,9 @@ export default function JobListTable({
                                 {job.status === "ACTIVE" && (
                                     <button
                                         onClick={() => handleCopyLink(job)}
-                                        className="rounded-xl border border-stone-200 p-2 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
+                                        className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
                                         title="Copy Link"
+                                        aria-label="Copy job link"
                                     >
                                         <LinkIcon size={16} />
                                     </button>
@@ -185,34 +187,41 @@ export default function JobListTable({
                                     <button
                                         onClick={() => handleCloseJob(job.id)}
                                         disabled={closing === job.id}
-                                        className="rounded-xl border border-stone-200 p-2 text-slate-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300"
+                                        className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300"
                                         title="Mark as Filled"
+                                        aria-label="Mark job as filled"
                                     >
                                         {closing === job.id ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                                     </button>
                                 )}
 
-                                <Link href={`/dashboard/employer/jobs/${job.id}/edit`} className="rounded-xl border border-stone-200 p-2 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300" title="Edit">
+                                <Link
+                                    href={`/dashboard/employer/jobs/${job.id}/edit`}
+                                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
+                                    title="Edit"
+                                    aria-label="Edit job"
+                                >
                                     <Pencil size={16} />
                                 </Link>
                                 <button
                                     onClick={() => handleDelete(job.id)}
                                     disabled={deleting === job.id}
-                                    className="rounded-xl border border-stone-200 p-2 text-slate-500 hover:text-red-600 dark:border-slate-700 dark:text-slate-300"
+                                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-500 hover:text-red-600 dark:border-slate-700 dark:text-slate-300"
                                     title="Delete"
+                                    aria-label="Delete job"
                                 >
                                     <Trash2 size={16} />
                                 </button>
                                 <Link
                                     href={`/dashboard/employer/candidates?jobId=${job.id}`}
-                                    className="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                                 >
                                     Pipeline
                                     <ArrowRightLeft size={14} />
                                 </Link>
                                 <Link
                                     href={`/dashboard/employer/jobs/${job.id}`}
-                                    className="inline-flex items-center gap-2 rounded-xl bg-[#16324f] px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#16324f] px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
                                 >
                                     Details
                                     <BarChart2 size={14} />

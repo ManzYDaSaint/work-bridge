@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Share2, MessageCircle, Link2, Check, Linkedin, Mail, Send } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { formatJobType, formatWorkMode } from "@/lib/utils";
 
 interface ShareJobButtonProps {
     jobId: string;
@@ -13,19 +14,10 @@ interface ShareJobButtonProps {
     workMode?: string;
     salaryRange?: string;
     jobType?: string;
+    placement?: "top" | "bottom";
 }
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_URL || "https://aganyu.com").replace(/\/$/, "");
-
-function formatWorkModeLabel(mode?: string) {
-    if (!mode) return "";
-    return mode.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function formatJobTypeLabel(type?: string) {
-    if (!type) return "";
-    return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
 
 export default function ShareJobButton({
     jobId,
@@ -36,6 +28,7 @@ export default function ShareJobButton({
     workMode,
     salaryRange,
     jobType,
+    placement = "top",
 }: ShareJobButtonProps) {
     const [open, setOpen] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -74,8 +67,8 @@ export default function ShareJobButton({
         `🚀 *${jobTitle}*`,
         companyName ? `🏢 *${companyName}*` : "",
         location ? `📍 ${location}` : "",
-        workMode ? `🏠 ${formatWorkModeLabel(workMode)}` : "",
-        jobType ? `📋 ${formatJobTypeLabel(jobType)}` : "",
+        workMode ? `🏠 ${formatWorkMode(workMode)}` : "",
+        jobType ? `📋 ${formatJobType(jobType)}` : "",
         salaryRange ? `💰 ${salaryRange}` : "",
         "",
         "Apply now on Aganyu 👇",
@@ -103,7 +96,7 @@ export default function ShareJobButton({
         ``,
         `${jobTitle}${companyName ? ` at ${companyName}` : ""}`,
         location ? `Location: ${location}` : "",
-        workMode ? `Work mode: ${formatWorkModeLabel(workMode)}` : "",
+        workMode ? `Work mode: ${formatWorkMode(workMode)}` : "",
         salaryRange ? `Compensation: ${salaryRange}` : "",
         ``,
         `View & apply: ${buildShareUrl("email")}`,
@@ -207,7 +200,7 @@ export default function ShareJobButton({
                     {/* Backdrop to close */}
                     <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
 
-                    <div className="absolute bottom-14 right-0 z-50 min-w-[220px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                    <div className={`absolute right-0 z-50 min-w-[220px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900 ${placement === "bottom" ? "top-14" : "bottom-14"}`}>
                         <p className="border-b border-slate-100 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:border-slate-800">
                             Share this job
                         </p>

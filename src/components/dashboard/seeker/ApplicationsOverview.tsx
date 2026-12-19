@@ -7,6 +7,7 @@ import { PageHeader, EmptyState, Badge, SearchInput, SegmentedFilterTabs } from 
 import { useRouter } from "next/navigation";
 import JobDetailModal, { ExtendedJob } from "@/components/jobs/JobDetailModal";
 import ApplicationTimeline from "@/components/dashboard/ApplicationTimeline";
+import { timeAgo } from "@/lib/utils";
 
 interface AppEntry {
     id: string;
@@ -15,23 +16,6 @@ interface AppEntry {
     createdAt: string;
     viewedAt?: string;
     job: ExtendedJob | null;
-}
-
-function formatTimeAgo(dateString: string) {
-    const date = new Date(dateString);
-    const now = new Date();
-    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-    
-    if (seconds < 60) return "Just now";
-    const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes}m ago`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    if (days < 30) return `${days}d ago`;
-    const months = Math.floor(days / 30);
-    if (months < 12) return `${months}mo ago`;
-    return `${Math.floor(months / 12)}y ago`;
 }
 
 export default function ApplicationsOverview({ applications }: { applications: AppEntry[] }) {
@@ -61,6 +45,7 @@ export default function ApplicationsOverview({ applications }: { applications: A
         SHORTLISTED: applications.filter((a) => a.status === "SHORTLISTED").length,
         INTERVIEWING: applications.filter((a) => a.status === "INTERVIEWING").length,
         ACCEPTED: applications.filter((a) => a.status === "ACCEPTED").length,
+        REJECTED: applications.filter((a) => a.status === "REJECTED").length,
         WITHDRAWN: applications.filter((a) => a.status === "WITHDRAWN").length,
     }), [applications]);
 
@@ -81,6 +66,7 @@ export default function ApplicationsOverview({ applications }: { applications: A
         { id: "SHORTLISTED", label: "Shortlisted", count: statusCounts.SHORTLISTED },
         { id: "INTERVIEWING", label: "Interviewing", count: statusCounts.INTERVIEWING },
         { id: "ACCEPTED", label: "Accepted", count: statusCounts.ACCEPTED },
+        { id: "REJECTED", label: "Rejected", count: statusCounts.REJECTED },
         { id: "WITHDRAWN", label: "Withdrawn", count: statusCounts.WITHDRAWN },
     ], [statusCounts]);
 
@@ -173,29 +159,36 @@ export default function ApplicationsOverview({ applications }: { applications: A
 
                                         {app.viewedAt && (
                                             <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200/50 dark:border-sky-900/40">
-                                                <Eye size={11} /> Employer Viewed {formatTimeAgo(app.viewedAt)}
+                                                <Eye size={11} /> Employer Viewed {timeAgo(app.viewedAt) || "Recently"}
                                             </span>
                                         )}
                                     </div>
 
                                     {/* Role Title & Company */}
                                     <div>
-                                        <h3
-                                            onClick={() => app.job && setSelectedJob(app.job)}
-                                            className="cursor-pointer text-base font-bold text-slate-900 line-clamp-1 group-hover:text-[#16324f] dark:text-white dark:group-hover:text-amber-400 transition-colors"
-                                        >
-                                            {app.job?.title || "Unknown Role"}
-                                        </h3>
+                                        {app.job ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedJob(app.job)}
+                                                className="text-left text-base font-bold text-slate-900 line-clamp-2 transition-colors group-hover:text-[#16324f] dark:text-white dark:group-hover:text-amber-400"
+                                            >
+                                                {app.job.title}
+                                            </button>
+                                        ) : (
+                                            <h3 className="text-base font-bold text-slate-400 line-clamp-2 dark:text-slate-500">
+                                                Position no longer available
+                                            </h3>
+                                        )}
                                         <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                                             <Building2 size={12} className="shrink-0" />
-                                            <span>{companyName}</span>
+                                            <span>{app.job ? companyName : "This listing was removed"}</span>
                                         </p>
                                     </div>
 
                                     {/* Applied Time Meta */}
                                     {app.createdAt && (
                                         <p className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500">
-                                            <Clock size={11} /> Applied {formatTimeAgo(app.createdAt)}
+                                            <Clock size={11} /> Applied {timeAgo(app.createdAt) || "Recently"}
                                         </p>
                                     )}
 
@@ -207,19 +200,27 @@ export default function ApplicationsOverview({ applications }: { applications: A
 
                                 {/* Action Bar */}
                                 <div className="flex items-center justify-between border-t border-stone-100 pt-3 dark:border-slate-800">
-                                    <button
-                                        onClick={() => app.job && setSelectedJob(app.job)}
-                                        className="inline-flex items-center gap-1 text-xs font-bold text-[#16324f] hover:underline dark:text-amber-400"
-                                    >
-                                        View Job Details <ChevronRight size={13} />
-                                    </button>
+                                    {app.job ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedJob(app.job)}
+                                            className="inline-flex min-h-[40px] items-center gap-1 text-xs font-bold text-[#16324f] hover:underline dark:text-amber-400"
+                                        >
+                                            View Job Details <ChevronRight size={13} />
+                                        </button>
+                                    ) : (
+                                        <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                                            Listing removed
+                                        </span>
+                                    )}
 
                                     {app.status !== "WITHDRAWN" && app.status !== "REJECTED" && (
                                         <button
+                                            type="button"
                                             onClick={() => handleWithdraw(app.id)}
-                                            className="inline-flex items-center gap-1 rounded-xl border border-stone-200 px-3 py-1 text-xs font-semibold text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:text-slate-400 dark:hover:border-rose-900 dark:hover:bg-rose-950/30 dark:hover:text-rose-400 transition"
+                                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-stone-200 px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:text-slate-400 dark:hover:border-rose-900 dark:hover:bg-rose-950/30 dark:hover:text-rose-400"
                                         >
-                                            <XCircle size={12} /> Withdraw
+                                            <XCircle size={13} /> Withdraw
                                         </button>
                                     )}
                                 </div>
@@ -235,7 +236,6 @@ export default function ApplicationsOverview({ applications }: { applications: A
                     isSaved={false}
                     isApplied={true}
                     onClose={() => setSelectedJob(null)}
-                    onSave={() => { }}
                     onApply={() => { }}
                 />
             )}

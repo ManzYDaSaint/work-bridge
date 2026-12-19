@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import JobDetailModal, { ExtendedJob } from "@/components/jobs/JobDetailModal";
 import { RecommendedJob } from "@/services/recommendation.service";
 import { 
@@ -11,6 +11,9 @@ import { toast } from "sonner";
 import SkillGapModal from "@/components/dashboard/seeker/SkillGapModal";
 import { SkillGapService, SkillGapAnalysis } from "@/services/skill-gap.service";
 import { MatchScoreBadge } from "@/components/matching/UniversalMatchComponents";
+import { CompanyAvatar } from "@/components/dashboard/ui";
+import { apiFetch } from "@/lib/api";
+import type { ScreeningAnswer } from "@/types";
 
 export default function RecommendedJobsClient({ 
     jobs, 
@@ -21,6 +24,86 @@ export default function RecommendedJobsClient({
     const [breakdownModalJob, setBreakdownModalJob] = useState<RecommendedJob | null>(null);
     const [skillGapAnalysis, setSkillGapAnalysis] = useState<SkillGapAnalysis | null>(null);
     const [matchFilter, setMatchFilter] = useState<"ALL" | "HIGH" | "MEDIUM">("ALL");
+    const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+    const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(new Set());
+
+    useEffect(() => {
+        Promise.all([
+            apiFetch("/api/seeker/saved-jobs"),
+            apiFetch("/api/applications"),
+        ])
+            .then(async ([savedRes, appsRes]) => {
+                if (savedRes.ok) {
+                    const saved = await savedRes.json();
+                    setSavedJobIds(new Set(saved.map((s: { job_id: string }) => s.job_id)));
+                }
+                if (appsRes.ok) {
+                    const apps = await appsRes.json();
+                    setAppliedJobIds(new Set(apps.map((a: { jobId: string }) => a.jobId)));
+                }
+            })
+            .catch(() => {});
+    }, []);
+
+    const handleToggleSave = async (jobId: string) => {
+        const wasSaved = savedJobIds.has(jobId);
+        setSavedJobIds((prev) => {
+            const next = new Set(prev);
+            if (wasSaved) next.delete(jobId);
+            else next.add(jobId);
+            return next;
+        });
+
+        try {
+            const res = await apiFetch("/api/seeker/saved-jobs", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ jobId }),
+            });
+            if (res.ok) {
+                toast.success(wasSaved ? "Job removed from saved list." : "Job saved.");
+            } else {
+                throw new Error("Failed");
+            }
+        } catch {
+            setSavedJobIds((prev) => {
+                const next = new Set(prev);
+                if (wasSaved) next.add(jobId);
+                else next.delete(jobId);
+                return next;
+            });
+            toast.error("Failed to update saved job.");
+        }
+    };
+
+    const handleApply = async (jobId: string, screeningAnswers?: Record<string, ScreeningAnswer>) => {
+        setAppliedJobIds((prev) => new Set(prev).add(jobId));
+        try {
+            const res = await apiFetch(`/api/jobs/${jobId}/apply`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ screeningAnswers: screeningAnswers || {} }),
+            });
+            if (res.ok) {
+                toast.success("Application sent.");
+            } else {
+                setAppliedJobIds((prev) => {
+                    const next = new Set(prev);
+                    next.delete(jobId);
+                    return next;
+                });
+                const err = await res.json().catch(() => ({}));
+                toast.error(err.error || "Failed to apply");
+            }
+        } catch {
+            setAppliedJobIds((prev) => {
+                const next = new Set(prev);
+                next.delete(jobId);
+                return next;
+            });
+            toast.error("Failed to apply");
+        }
+    };
 
     const handleOpenSkillGap = (job: RecommendedJob) => {
         const matched = job.hard_match_breakdown.skills.matched || [];
@@ -45,7 +128,8 @@ export default function RecommendedJobsClient({
             ? job.hard_match_breakdown.skills.required.length
             : 0;
 
-        const employerName = (job.employer as any)?.companyName || (job.employer as any)?.company_name || "Verified Employer";
+        const employerName = job.display_company_name || (job.employer as any)?.companyName || (job.employer as any)?.company_name || "Verified Employer";
+        const employerLogo = (job.employer as any)?.logoUrl || (job.employer as any)?.logo_url || null;
 
         return (
             <div 
@@ -55,9 +139,7 @@ export default function RecommendedJobsClient({
                 {/* Header row with Company Avatar / Match score */}
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5 min-w-0">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 font-bold shrink-0 border border-amber-500/20">
-                            <Briefcase className="h-6 w-6" />
-                        </div>
+                        <CompanyAvatar logoUrl={employerLogo} name={employerName} size="md" />
                         <div className="min-w-0">
                             <h3 className="truncate text-base font-bold text-slate-900 dark:text-white sm:text-lg group-hover:text-[#16324f] dark:group-hover:text-amber-300 transition-colors">
                                 {job.title}
@@ -296,14 +378,11 @@ export default function RecommendedJobsClient({
             {selectedJob && (
                 <JobDetailModal
                     job={selectedJob as unknown as ExtendedJob}
-                    isSaved={false}
-                    isApplied={false}
+                    isSaved={savedJobIds.has(selectedJob.id)}
+                    isApplied={appliedJobIds.has(selectedJob.id)}
                     onClose={() => setSelectedJob(null)}
-                    onSave={() => toast.info("Job saved!")}
-                    onApply={() => {
-                        toast.success("Application started");
-                        setSelectedJob(null);
-                    }}
+                    onSave={() => handleToggleSave(selectedJob.id)}
+                    onApply={(answers) => handleApply(selectedJob.id, answers)}
                 />
             )}
 

@@ -35,7 +35,41 @@ export default function SeekerOverview({
 
     const [selectedJob, setSelectedJob] = useState<ExtendedJob | null>(null);
     const [localAppliedJobIds, setLocalAppliedJobIds] = useState<Set<string>>(appliedJobIds);
+    const [localSavedJobIds, setLocalSavedJobIds] = useState<Set<string>>(
+        () => new Set(savedJobs.map((s) => s.job?.id).filter(Boolean) as string[])
+    );
     const [activeTab, setActiveTab] = useState<"FEED" | "APPLICATIONS" | "SAVED" | "GROWTH">("FEED");
+
+    const handleToggleSave = async (jobId: string) => {
+        const wasSaved = localSavedJobIds.has(jobId);
+        setLocalSavedJobIds((prev) => {
+            const next = new Set(prev);
+            if (wasSaved) next.delete(jobId);
+            else next.add(jobId);
+            return next;
+        });
+
+        try {
+            const res = await fetch("/api/seeker/saved-jobs", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ jobId }),
+            });
+            if (res.ok) {
+                toast.success(wasSaved ? "Job removed from saved list." : "Job saved.");
+            } else {
+                throw new Error("Failed");
+            }
+        } catch {
+            setLocalSavedJobIds((prev) => {
+                const next = new Set(prev);
+                if (wasSaved) next.add(jobId);
+                else next.delete(jobId);
+                return next;
+            });
+            toast.error("Failed to update saved job.");
+        }
+    };
 
     const handleApply = async (jobId: string, screeningAnswers?: Record<string, ScreeningAnswer>) => {
         setLocalAppliedJobIds(prev => new Set(prev).add(jobId));
@@ -437,10 +471,10 @@ export default function SeekerOverview({
             {selectedJob && (
                 <JobDetailModal
                     job={selectedJob}
-                    isSaved={savedJobs.some((s) => s.job?.id === selectedJob.id)}
+                    isSaved={localSavedJobIds.has(selectedJob.id)}
                     isApplied={localAppliedJobIds.has(selectedJob.id)}
                     onClose={() => setSelectedJob(null)}
-                    onSave={() => toast.info("Manage your saved jobs in the Saved tab.")}
+                    onSave={() => handleToggleSave(selectedJob.id)}
                     onApply={(answers) => handleApply(selectedJob.id, answers)}
                 />
             )}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Briefcase, Building2, CalendarDays, CheckCircle2, DollarSign, ExternalLink, MapPin, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, Award, Briefcase, Building2, CalendarDays, CheckCircle2, DollarSign, ExternalLink, FileText, GraduationCap, MapPin, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { formatJobType, formatWorkMode } from "@/lib/utils";
 import ShareJobButton from "@/components/jobs/ShareJobButton";
@@ -89,7 +89,7 @@ function formatDate(value: string | null) {
     if (!value) return "Open ended";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function uniqueList(values: Array<string | null | undefined>) {
@@ -107,7 +107,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
         };
     }
 
-    const company = result.employer?.company_name || "Aganyu employer";
+    const company = result.job.display_company_name || result.employer?.company_name || "Aganyu employer";
     const description = result.job.description || `${company} is hiring ${result.job.title} on Aganyu.`;
 
     const canonicalSlug = result.job.public_slug || result.job.id;
@@ -144,7 +144,16 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
     // display_company_name overrides the employer account name
     const company = job.display_company_name || employer?.company_name || "Aganyu employer";
     const isAgencyPosting = job.posting_type === "AGENCY" || job.posting_type === "AGANYU";
-    const skills = uniqueList([...(job.must_have_skills || []), ...(job.skills || []), ...(job.nice_to_have_skills || [])]);
+    const mustHaveSkills = uniqueList(job.must_have_skills || []);
+    const niceToHaveSkills = uniqueList(job.nice_to_have_skills || []);
+    const mustHaveSet = new Set(mustHaveSkills.map((s) => s.trim().toLowerCase()));
+    const niceToHaveSet = new Set(niceToHaveSkills.map((s) => s.trim().toLowerCase()));
+    const otherSkills = uniqueList(job.skills || []).filter((s) => {
+        const key = s.trim().toLowerCase();
+        return !mustHaveSet.has(key) && !niceToHaveSet.has(key);
+    });
+    const skills = uniqueList([...mustHaveSkills, ...otherSkills, ...niceToHaveSkills]);
+    const canUseOneTapForm = job.allow_one_tap_apply !== false || !job.application_method || job.application_method === "one_tap";
     const applyHref = "#apply-now";
     const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://aganyu.com").replace(/\/$/, "");
     const sharePath = `${siteUrl}/jobs/${job.public_slug || job.id}`;
@@ -178,7 +187,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             : undefined,
         skills: skills.join(", ") || undefined,
         url: sharePath,
-        directApply: job.allow_one_tap_apply !== false,
+        directApply: canUseOneTapForm,
     };
 
     return (
@@ -224,8 +233,12 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                                 <p className="flex items-center gap-2"><Briefcase size={15} /> {formatJobType(job.type)}</p>
                                 <p className="flex items-center gap-2"><MapPin size={15} /> {formatWorkMode(job.work_mode)}</p>
                                 <p className="flex items-center gap-2"><DollarSign size={15} /> {job.salary_range || "Compensation not specified"}</p>
-                                {job.minimum_years_experience != null && <p>{job.minimum_years_experience}+ years experience</p>}
-                                {job.qualification && <p>{job.qualification}</p>}
+                                {job.minimum_years_experience != null && (
+                                    <p className="flex items-center gap-2"><Award size={15} /> {job.minimum_years_experience}+ year{job.minimum_years_experience === 1 ? "" : "s"} experience</p>
+                                )}
+                                {job.qualification && (
+                                    <p className="flex items-center gap-2"><GraduationCap size={15} /> {job.qualification}</p>
+                                )}
                             </div>
                             <div className="mt-5">
                                 <ApplyActionButton
@@ -237,8 +250,8 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                                     applyWhatsapp={job.apply_whatsapp}
                                     applyPhone={job.apply_phone}
                                     applicationInstructions={job.application_instructions}
-                                    allowOneTapApply={job.allow_one_tap_apply !== false}
-                                    applyHref={applyHref}
+                                    allowOneTapApply={canUseOneTapForm}
+                                    applyHref={canUseOneTapForm ? applyHref : undefined}
                                 />
                             </div>
                         </aside>
@@ -255,24 +268,91 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                         </div>
                     </section>
 
+                    {job.application_instructions && job.application_method !== "manual" && (
+                        <section className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-6 shadow-sm dark:border-amber-900/40 dark:bg-amber-950/20">
+                            <div className="flex items-center gap-2">
+                                <FileText size={16} className="text-amber-700 dark:text-amber-400" />
+                                <h2 className="text-base font-semibold text-amber-900 dark:text-amber-200">Application instructions</h2>
+                            </div>
+                            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-amber-900/90 dark:text-amber-200">
+                                {job.application_instructions}
+                            </p>
+                        </section>
+                    )}
+
                     <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                         <h2 className="text-lg font-semibold">Skills and requirements</h2>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                            {skills.length > 0 ? skills.map((skill) => (
-                                <span key={skill} className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{skill}</span>
-                            )) : <p className="text-sm text-slate-500">No skills listed yet.</p>}
-                        </div>
+                        {skills.length === 0 ? (
+                            <p className="mt-4 text-sm text-slate-500">No skills listed yet.</p>
+                        ) : (
+                            <div className="mt-4 space-y-4">
+                                {mustHaveSkills.length > 0 && (
+                                    <div>
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Must-have skills</p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {mustHaveSkills.map((skill) => (
+                                                <span key={skill} className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">{skill}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {niceToHaveSkills.length > 0 && (
+                                    <div>
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Nice-to-have skills</p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {niceToHaveSkills.map((skill) => (
+                                                <span key={skill} className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300">{skill}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {otherSkills.length > 0 && (
+                                    <div>
+                                        {(mustHaveSkills.length > 0 || niceToHaveSkills.length > 0) && (
+                                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Additional skills</p>
+                                        )}
+                                        <div className="flex flex-wrap gap-2">
+                                            {otherSkills.map((skill) => (
+                                                <span key={skill} className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{skill}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </section>
 
-                    {/* Workable/Greenhouse Style: Single-Page Application Form for Guest Candidates */}
-                    <section id="apply-now" className="rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900 scroll-mt-8">
-                        <ApplyGuestForm
-                            jobId={job.id}
-                            jobTitle={job.title}
-                            companyName={company}
-                            screeningQuestions={job.screening_questions as any}
-                        />
-                    </section>
+                    {canUseOneTapForm ? (
+                        /* Workable/Greenhouse Style: Single-Page Application Form for Guest Candidates */
+                        <section id="apply-now" className="rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900 scroll-mt-8">
+                            <ApplyGuestForm
+                                jobId={job.id}
+                                jobTitle={job.title}
+                                companyName={company}
+                                screeningQuestions={job.screening_questions as any}
+                            />
+                        </section>
+                    ) : (
+                        <section id="apply-now" className="rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900 scroll-mt-8">
+                            <h2 className="text-lg font-semibold text-slate-950 dark:text-white">How to apply</h2>
+                            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                This employer accepts applications directly through the channel below.
+                            </p>
+                            <div className="mt-5 max-w-md">
+                                <ApplyActionButton
+                                    jobId={job.id}
+                                    jobTitle={job.title}
+                                    applicationMethod={(job.application_method as any) || "one_tap"}
+                                    externalApplyUrl={job.external_apply_url}
+                                    applyEmail={job.apply_email}
+                                    applyWhatsapp={job.apply_whatsapp}
+                                    applyPhone={job.apply_phone}
+                                    applicationInstructions={job.application_instructions}
+                                    allowOneTapApply={false}
+                                />
+                            </div>
+                        </section>
+                    )}
                 </div>
 
                 <aside className="space-y-6">
