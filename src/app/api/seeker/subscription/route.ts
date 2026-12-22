@@ -6,6 +6,44 @@ import { recordAuditLog } from "@/lib/audit";
 import { emitSystemEvent } from "@/lib/mission-control";
 import { formatMalawiPhone } from "@/lib/phone-utils";
 
+async function getOrCreateSeeker(
+    supabase: NonNullable<ReturnType<typeof getSupabaseAdminClient>>,
+    user: { id: string; email?: string | null }
+) {
+    // Fetch job_seeker record (id is the primary key and auth user foreign key)
+    const { data: seeker, error: fetchError } = await supabase
+        .from("job_seekers")
+        .select("id, full_name, phone")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (fetchError) {
+        return { seeker: null, error: fetchError.message, status: 500 as const };
+    }
+
+    if (seeker) {
+        return { seeker, error: null, status: 200 as const };
+    }
+
+    // Auto-create basic seeker profile if missing (insert only, never overwrite existing rows)
+    const fallbackName = user.email?.split("@")[0] || "Seeker";
+    const { data: newSeeker, error: createError } = await supabase
+        .from("job_seekers")
+        .insert({
+            id: user.id,
+            full_name: fallbackName,
+            location: "To be updated"
+        })
+        .select("id, full_name, phone")
+        .single();
+
+    if (createError || !newSeeker) {
+        return { seeker: null, error: "Job seeker profile not found", status: 404 as const };
+    }
+
+    return { seeker: newSeeker, error: null, status: 200 as const };
+}
+
 export async function GET() {
     const auth = await validateAuth(['JOB_SEEKER', 'ADMIN'], false);
     if (auth.error || !auth.user) return auth.error;
@@ -14,30 +52,9 @@ export async function GET() {
     if (!supabase) return NextResponse.json({ error: "Database client unavailable" }, { status: 500 });
 
     try {
-        // Fetch job_seeker record (id is the primary key and auth user foreign key)
-        let { data: seeker } = await supabase
-            .from("job_seekers")
-            .select("id, full_name, phone")
-            .or(`id.eq.${auth.user.id},user_id.eq.${auth.user.id}`)
-            .maybeSingle();
-
+        const { seeker, error: seekerError, status } = await getOrCreateSeeker(supabase, auth.user);
         if (!seeker) {
-            // Auto-create basic seeker profile if missing
-            const fallbackName = auth.user.email?.split("@")[0] || "Seeker";
-            const { data: newSeeker, error: createError } = await supabase
-                .from("job_seekers")
-                .upsert({
-                    id: auth.user.id,
-                    full_name: fallbackName,
-                    location: "To be updated"
-                })
-                .select("id, full_name, phone")
-                .single();
-
-            if (createError || !newSeeker) {
-                return NextResponse.json({ error: "Job seeker profile not found" }, { status: 404 });
-            }
-            seeker = newSeeker;
+            return NextResponse.json({ error: seekerError }, { status });
         }
 
         // Fetch active premium subscription
@@ -88,29 +105,9 @@ export async function POST(request: Request) {
         const body = await request.json();
         const { action, durationMonths = 1, phone, whatsappEnabled, minMatchScore } = body;
 
-        // Fetch seeker profile (id is primary key and auth user FK)
-        let { data: seeker } = await supabase
-            .from("job_seekers")
-            .select("id, full_name, phone")
-            .or(`id.eq.${auth.user.id},user_id.eq.${auth.user.id}`)
-            .maybeSingle();
-
+        const { seeker, error: seekerError, status } = await getOrCreateSeeker(supabase, auth.user);
         if (!seeker) {
-            const fallbackName = auth.user.email?.split("@")[0] || "Seeker";
-            const { data: newSeeker, error: createError } = await supabase
-                .from("job_seekers")
-                .upsert({
-                    id: auth.user.id,
-                    full_name: fallbackName,
-                    location: "To be updated"
-                })
-                .select("id, full_name, phone")
-                .single();
-
-            if (createError || !newSeeker) {
-                return NextResponse.json({ error: "Job seeker profile not found" }, { status: 404 });
-            }
-            seeker = newSeeker;
+            return NextResponse.json({ error: seekerError }, { status });
         }
 
         // ACTION 1: Initiate Payment / Checkout
