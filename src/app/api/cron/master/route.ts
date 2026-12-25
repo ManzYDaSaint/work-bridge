@@ -22,6 +22,7 @@ export async function GET(req: Request) {
         'resync-embeddings',
         'process-delayed-matches',
         'process-whatsapp-matches',
+        'process-job-dispatch-queue',
         'process-automation',
         'process-qualification-mappings',
         'queue-retention-reminders',

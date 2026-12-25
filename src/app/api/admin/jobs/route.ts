@@ -2,7 +2,7 @@ import { validateAuth } from "@/lib/auth-guard";
 import { adminService } from "@/services/adminService";
 import { jobService } from "@/services/jobService";
 import { withAudit } from "@/lib/api-utils";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { emitSystemEvent } from "@/lib/mission-control";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -343,55 +343,20 @@ export const POST = withAudit(async (request: Request) => {
             }
         }
 
-        // 6. Sequential background pipeline — Domain Classification → Match Dispatch.
-        //    Runs after the HTTP response is returned. Embeddings are deferred to cron/manual.
-        //
-        //    Step 1 → Domain Classifier (Gemini AI, writes domain_id back to jobs row)
-        //    Step 2 → Match Dispatch Agent (finds domain-matched seekers, dispatches
-        //             Premium via WhatsApp and Free via Email immediately)
-        (async () => {
-            const jobId = finalJob.id;
-
-            // ── Step 1: Domain Classification ────────────────────────────────────
-            // Awaited so domain_id is written to the jobs row before matching runs.
-            // Falls back gracefully if Gemini is unavailable.
+        // 6. Sequential background pipeline via job_dispatch_queue + after().
+        //    Ensures Vercel/Next.js keeps the task alive after the HTTP response is
+        //    returned, and processes concurrent job posts one at a time.
+        after(async () => {
             try {
-                console.log(`[Admin Job POST] Step 1 — Classifying domain for job ${jobId}`);
-                const { classifyDomainForRecord } = await import("@/lib/agents/domain-classifier-agent");
-                const classifyResult = await classifyDomainForRecord({
-                    target: "JOB",
-                    recordId: jobId,
-                    qualification: finalJob.qualification ?? null,
-                    title: finalJob.title,
-                    currentDomainId: finalJob.domain_id ?? null,
-                });
-                console.log(
-                    `[Admin Job POST] Step 1 complete — domain: "${classifyResult.domainName ?? "unresolved"}"`,
-                    classifyResult.skipped ? "(skipped — already set)" : ""
-                );
+                const { enqueueJobForMatching, processJobDispatchQueue } = await import("@/lib/agents/job-dispatch-queue");
+                const { queued } = await enqueueJobForMatching(finalJob.id);
+                if (queued) {
+                    await processJobDispatchQueue({ maxJobs: 10 });
+                }
             } catch (err) {
-                console.error("[Admin Job POST] Step 1 — Domain classification failed (non-fatal, continuing):", err);
+                console.error("[Admin Job POST] Sequential match dispatch queue failed (non-fatal):", err);
             }
-
-            // ── Step 2: Match Dispatch ───────────────────────────────────────────
-            // Runs only after domain_id is guaranteed to be set on the job row.
-            // Premium seekers → WhatsApp queued instantly.
-            // Free seekers    → Email sent immediately (forceImmediateEmail: true).
-            try {
-                console.log(`[Admin Job POST] Step 2 — Running match dispatch for job ${jobId}`);
-                const { runMatchDispatchAgent } = await import("@/lib/agents/match-dispatch-agent");
-                const dispatchSummary = await runMatchDispatchAgent({
-                    jobId,
-                    forceImmediateEmail: true,
-                });
-                console.log(
-                    `[Admin Job POST] Step 2 complete — dispatched ${dispatchSummary.premiumDispatched} Premium (WhatsApp),`,
-                    `${dispatchSummary.freeDispatched} Free (Email) out of ${dispatchSummary.totalEvaluated} evaluated`
-                );
-            } catch (err) {
-                console.error("[Admin Job POST] Step 2 — Match dispatch failed (non-fatal):", err);
-            }
-        })();
+        });
 
         return NextResponse.json({ success: true, job: finalJob });
     } catch (error: any) {

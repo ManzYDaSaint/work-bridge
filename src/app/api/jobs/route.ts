@@ -1,7 +1,7 @@
 import { getQualificationDomains } from "@/lib/matching-helpers";
 import { validateAuth } from "@/lib/auth-guard";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { buildPublicJobSlug } from "@/lib/public-slugs";
 import { syncJobEmbedding } from "@/lib/sync-embeddings";
 import { emitSystemEvent } from "@/lib/mission-control";
@@ -308,32 +308,20 @@ export async function POST(request: Request) {
             }).catch((err) => console.error("Immediate Buffer job post failed:", err));
         }).catch((err) => console.error("Failed to import Buffer lib:", err));
 
-        // --- Domain Classification → Match Dispatch (sequenced, fire-and-forget) ---
-        // Each step awaits the previous one without blocking the HTTP response.
-        // Embeddings are deferred to cron/manual.
-        (async () => {
+        // --- Domain Classification → Match Dispatch (queued sequentially via after()) ---
+        // Ensures Vercel/Next.js keeps the task alive after the HTTP response is
+        // returned, and processes concurrent job posts one at a time.
+        after(async () => {
             try {
-                // Step 1: classify job domain (awaited — ensures domain_id is set on job row)
-                const { classifyDomainForRecord } = await import("@/lib/agents/domain-classifier-agent");
-                await classifyDomainForRecord({
-                    target: "JOB",
-                    recordId: data.id,
-                    qualification: data.qualification ?? null,
-                    title: data.title,
-                    currentDomainId: data.domain_id ?? null,
-                });
+                const { enqueueJobForMatching, processJobDispatchQueue } = await import("@/lib/agents/job-dispatch-queue");
+                const { queued } = await enqueueJobForMatching(data.id);
+                if (queued) {
+                    await processJobDispatchQueue({ maxJobs: 10 });
+                }
             } catch (err) {
-                console.error("[DomainAgent/Job] Step 1 — Classification failed (non-fatal, continuing):", err);
+                console.error("[Job POST] Sequential match dispatch queue failed (non-fatal):", err);
             }
-
-            try {
-                // Step 2: run full match dispatch now that domain_id is ready
-                const { runMatchDispatchAgent } = await import("@/lib/agents/match-dispatch-agent");
-                await runMatchDispatchAgent({ jobId: data.id, forceImmediateEmail: true });
-            } catch (err) {
-                console.error("[MatchDispatchAgent] Step 2 — Background execution failed (non-fatal):", err);
-            }
-        })();
+        });
 
         return NextResponse.json({ success: true, job: data });
     } catch (error: any) {
