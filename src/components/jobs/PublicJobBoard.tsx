@@ -8,9 +8,9 @@ import { apiFetch, apiFetchJson } from "@/lib/api";
 import { useUser } from "@/context/UserContext";
 import { useAuth } from "@/context/AuthContext";
 import { cn, formatJobType, formatWorkMode, timeAgo } from "@/lib/utils";
-import { ArrowUpRight, Bookmark, BookmarkCheck, Briefcase, MapPin, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Bookmark, BookmarkCheck, Briefcase, LocateIcon, MapPin, Search, SlidersHorizontal } from "lucide-react";
 import { Pagination, CompanyAvatar } from "@/components/dashboard/ui";
-import VerifiedBadge from "@/components/dashboard/ui/VerifiedBadge";
+// import VerifiedBadge from "@/components/dashboard/ui/VerifiedBadge";
 import { toast } from "sonner";
 import ShareJobButton from "@/components/jobs/ShareJobButton";
 import type { Job, ScreeningAnswer } from "@/types";
@@ -78,49 +78,48 @@ function JobListRow({
     return (
         <div className="grid grid-cols-1 gap-y-3.5 border-b border-stone-200/70 px-4 py-4 transition-colors hover:bg-stone-50/70 dark:border-slate-800 dark:hover:bg-slate-900/60 sm:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
             <button type="button" onClick={onOpen} className="min-w-0 text-left group">
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-3">
                     <CompanyAvatar logoUrl={job.employer?.logoUrl} name={company} size="sm" />
                     <div className="min-w-0">
+                        <p className="font-medium text-xs truncate text-slate-700 dark:text-slate-300">{company}</p>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <h2 className="truncate text-sm font-bold text-slate-900 group-hover:text-[#16324f] dark:text-white dark:group-hover:text-amber-400 sm:text-base">{job.title}</h2>
+                            <h2 className="text-sm font-bold text-slate-900 group-hover:text-[#16324f] dark:text-white dark:group-hover:text-amber-400 sm:text-base">{job.title}</h2>
                             {isApplied && (
                                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                                     Applied
                                 </span>
                             )}
                         </div>
-                        <div className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                            <div className="inline-flex items-center gap-1.5">
-                                <span className="font-medium text-slate-700 dark:text-slate-300">{company}</span>
-                                <VerifiedBadge isVerified={job.employer?.recruiterVerified} />
-                            </div>
-                            <span className="mx-2 text-stone-300 dark:text-slate-700">/</span>
-                            {job.location}
-                        </div>
-                    </div>
-                </div>
-            </button>
-
-            <button type="button" onClick={onOpen} className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-left">
+                        <button type="button" onClick={onOpen} className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-left mt-2">
                 <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] sm:text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {formatWorkMode(job.work_mode)}
                 </span>
                 <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] sm:text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {formatJobType(job.type)}
                 </span>
-                {job.salary_range && (
-                    <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] sm:text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        {job.salary_range}
-                    </span>
-                )}
+            </button>
+                    </div>
+                </div>
+                <div className="flex flex-row items-center justify-between mt-2 sm:hidden">
+
+                        <div className="text-xs gap-1 flex items-center sm:text-sm text-slate-500 dark:text-slate-400">
+                            <LocateIcon size={15} />
+                            {job.location}
+                        </div>
+                    
+                        <p className="text-xs gap-1 flex items-center sm:text-sm text-slate-500 dark:text-slate-400">{job.minimum_years_experience} yrs exp</p>
+                </div>
             </button>
 
-            <div className="flex items-center justify-between gap-3 sm:justify-end pt-1 sm:pt-0">
-                <button type="button" onClick={onOpen} className="text-xs font-bold text-[#16324f] hover:underline dark:text-slate-200 sm:hidden">
-                    View details →
-                </button>
-                <span className="hidden sm:inline text-[11px] sm:text-xs text-slate-400">{timeAgo(job.createdAt) || "Recently"}</span>
-                <div className="flex items-center gap-2">
+            <div className="text-sm gap-1 flex items-center sm:text-md text-slate-500 dark:text-slate-400">
+                <p className="m-0 p-0">{job.qualification}</p>
+            </div>
+
+            <div className="flex flex-row align-center items-center justify-between border-slate-200 dark:border-slate-800 border-t sm:border-t-0 sm:justify-end pt-1 sm:pt-0">
+{/*                 
+                <span className="hidden sm:inline text-[11px] sm:text-xs text-slate-400">{timeAgo(job.createdAt) || "Recently"}</span> */}
+                <div className="w-full flex flex-row items-center gap-2">
+                    <div className="size-14 flex-none pt-5">
                     <ShareJobButton
                         jobId={job.id}
                         jobTitle={job.title}
@@ -131,11 +130,15 @@ function JobListRow({
                         salaryRange={job.salary_range}
                         jobType={job.type}
                         placement="bottom"
-                    />
+                        />
+                        </div>
+                    <button type="button" onClick={onOpen} className="text-xs h-10 size-14 grow rounded-full font-bold text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:underline dark:text-slate-200 sm:hidden">
+                        Apply →
+                    </button>
                     <button
                         type="button"
                         onClick={onToggleSave}
-                        className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-200 bg-white text-slate-500 transition-colors hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-white shrink-0 active:scale-95"
+                        className="flex size-14 flex-none items-center justify-center rounded-full text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-500 dark:hover:text-white shrink-0 active:scale-95"
                         aria-label={isSaved ? "Unsave job" : "Save job"}
                     >
                         {isSaved ? <BookmarkCheck size={20} className="text-[#16324f] dark:text-white" /> : <Bookmark size={20} />}
@@ -491,7 +494,7 @@ export default function PublicJobBoard({
         if (user?.role === "ADMIN") return "admin";
         return "guest";
     }, [isSeeker, user?.role]);
-
+ 
     return (
         <div className="">
             <section className="rounded-2xl border border-stone-200/80 px-5 py-6 shadow-[0_24px_80px_-50px_rgba(17,24,39,0.45)] backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/70 sm:px-7">
@@ -652,7 +655,7 @@ export default function PublicJobBoard({
             <section className="mt-6 overflow-hidden rounded-2xl border border-stone-200/80 bg-white/80 shadow-[0_20px_60px_-50px_rgba(17,24,39,0.4)] dark:border-slate-800 dark:bg-slate-900/80">
                 <div className="hidden sm:grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_auto] gap-2 border-b border-stone-200/70 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:border-slate-800">
                     <span>Role</span>
-                    <span>Mode</span>
+                    <span>Qualification</span>
                     <span className="sm:text-right">Action</span>
                 </div>
 

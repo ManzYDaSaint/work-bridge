@@ -188,7 +188,7 @@ export default function ShareJobButton({
             <button
                 type="button"
                 onClick={handleNativeShare}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-slate-300 text-slate-500 transition-all hover:border-slate-900 hover:text-slate-900 dark:border-slate-700 dark:hover:border-white dark:hover:text-white"
+                className="px-3 shrink-0 rounded-xl text-slate-500 transition-all hover:border-slate-900 hover:text-slate-900 dark:hover:border-white dark:hover:text-white"
                 aria-label="Share this job"
                 title="Share"
             >
