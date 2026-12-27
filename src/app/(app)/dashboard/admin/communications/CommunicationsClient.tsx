@@ -7,9 +7,11 @@ import { PageHeader, Badge, Pagination } from "@/components/dashboard/ui";
 import { 
     Send, Sparkles, Mail, Eye, Save, CheckCircle2, MessageSquare, Phone, Crown, 
     RefreshCw, MessageCircle, CheckCheck, XCircle, Clock, Users, Smartphone, 
-    AlertCircle, Search, UserCheck, ShieldCheck, ArrowRight
+    AlertCircle, Search, UserCheck, ShieldCheck, ArrowRight, Plus, Building2
 } from "lucide-react";
 import { toast } from "sonner";
+import { LeadDossier, type EmployerLead } from "./LeadDossier";
+import { NewLeadModal } from "./NewLeadModal";
 
 type Audience = "ALL" | "SEEKERS" | "EMPLOYERS" | "PREMIUM_SEEKERS";
 type Channel = "EMAIL" | "WHATSAPP" | "BOTH";
@@ -65,7 +67,98 @@ function DeliveryStatusBadge({ status }: { status?: string }) {
 }
 
 export default function CommunicationsClient({ initialCounts }: { initialCounts: Record<string, number> }) {
-    const [activeTab, setActiveTab] = useState<"BROADCAST" | "INBOX" | "HISTORY">("BROADCAST");
+    const [activeTab, setActiveTab] = useState<"BROADCAST" | "INBOX" | "HISTORY">("INBOX");
+    const [leads, setLeads] = useState<EmployerLead[]>([]);
+    const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+    const [deskFilter, setDeskFilter] = useState<"ALL" | "SUPPORT" | "LEADS">("ALL");
+    const [newLeadOpen, setNewLeadOpen] = useState(false);
+
+    useEffect(() => {
+        fetch("/api/admin/leads")
+            .then((r) => r.json())
+            .then((d) => {
+                if (Array.isArray(d.leads)) setLeads(d.leads);
+            })
+            .catch(() => {});
+    }, []);
+
+    const selectedLead = useMemo(
+        () => leads.find((l) => l.id === selectedLeadId) ?? null,
+        [leads, selectedLeadId]
+    );
+
+    const handleUpdateLead = async (id: string, patch: Partial<EmployerLead>) => {
+        const res = await fetch(`/api/admin/leads/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch),
+        });
+        const data = await res.json();
+        if (res.ok && data.lead) {
+            setLeads((prev) => prev.map((l) => (l.id === id ? data.lead : l)));
+            toast.success("Lead updated");
+        } else {
+            toast.error(data.error || "Failed to update lead");
+        }
+    };
+
+    const handleDeleteLead = async (id: string) => {
+        const res = await fetch(`/api/admin/leads/${id}`, { method: "DELETE" });
+        if (res.ok) {
+            setLeads((prev) => prev.filter((l) => l.id !== id));
+            if (selectedLeadId === id) setSelectedLeadId(null);
+            toast.success("Lead deleted");
+        } else {
+            toast.error("Failed to delete lead");
+        }
+    };
+
+    const [leadChannel, setLeadChannel] = useState<"WHATSAPP" | "EMAIL">("WHATSAPP");
+    const [leadEmailSubject, setLeadEmailSubject] = useState("Follow-up from Aganyu");
+    const [leadMessage, setLeadMessage] = useState("");
+    const [sendingLeadMessage, setSendingLeadMessage] = useState(false);
+    const [leadOutreachLog, setLeadOutreachLog] = useState<
+        Record<string, Array<{ id: string; channel: "WHATSAPP" | "EMAIL"; subject?: string; message: string; sentAt: string }>>
+    >({});
+
+    const handleSendLeadMessage = async () => {
+        if (!selectedLead || !leadMessage.trim()) return;
+        setSendingLeadMessage(true);
+        try {
+            const res = await fetch(`/api/admin/leads/${selectedLead.id}/message`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    channel: leadChannel,
+                    subject: leadChannel === "EMAIL" ? leadEmailSubject.trim() || "Follow-up from Aganyu" : undefined,
+                    message: leadMessage.trim(),
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                toast.error(data.error || "Failed to send message");
+                return;
+            }
+            const entry = {
+                id: `${Date.now()}`,
+                channel: leadChannel,
+                subject: leadChannel === "EMAIL" ? leadEmailSubject.trim() || "Follow-up from Aganyu" : undefined,
+                message: leadMessage.trim(),
+                sentAt: new Date().toISOString(),
+            };
+            setLeadOutreachLog((prev) => ({
+                ...prev,
+                [selectedLead.id]: [...(prev[selectedLead.id] || []), entry],
+            }));
+            toast.success(`Sent ${leadChannel === "EMAIL" ? "Email" : "WhatsApp"} to ${selectedLead.contact_name}`);
+            setLeadMessage("");
+        } catch {
+            toast.error("Network error while sending message");
+        } finally {
+            setSendingLeadMessage(false);
+        }
+    };
+
     const [audience, setAudience] = useState<Audience>("PREMIUM_SEEKERS");
     const [channel, setChannel] = useState<Channel>("BOTH");
     
@@ -456,114 +549,85 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
     };
 
     return (
-        <div className="space-y-6 pb-20">
-            <PageHeader
-                title="Communications & Support Hub"
-                subtitle="Targeted email & WhatsApp broadcasts, live 2-way support inbox, and campaign delivery metrics."
-            />
-
-            {/* ── Top Telemetry Overview Cards ─────────────────────────────────── */}
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Reach</span>
-                        <Users size={16} className="text-blue-500" />
+        <div className="space-y-4 pb-10">
+            {/* ── Slim Modern Header & Mode Switcher ─────────────────────────── */}
+            <div className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
+                            Communications & Support Hub
+                        </h1>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <Smartphone size={12} /> {whatsappCount} WhatsApp
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                            <Crown size={12} /> {premiumCount} VIP
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <Users size={12} /> {previewCount} Reach
+                        </span>
                     </div>
-                    <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{previewCount}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">Recipients in {selectedAudienceMeta.label}</p>
-                </div>
-
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">WhatsApp Active</span>
-                        <Smartphone size={16} className="text-emerald-500" />
-                    </div>
-                    <p className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">{whatsappCount}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">Registered phone contacts</p>
-                </div>
-
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">VIP Premium</span>
-                        <Crown size={16} className="text-amber-500" />
-                    </div>
-                    <p className="mt-2 text-2xl font-black text-amber-600 dark:text-amber-400">{premiumCount}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">Priority WhatsApp subscribers</p>
-                </div>
-
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Inbox</span>
-                        <MessageCircle size={16} className="text-indigo-500" />
-                    </div>
-                    <div className="mt-2 flex items-end gap-2">
-                        <p className="text-2xl font-black text-slate-900 dark:text-white">{conversations.length}</p>
-                        {unreadInboundCount > 0 && (
-                            <span className="mb-0.5 flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-600 dark:bg-red-950 dark:text-red-300">
-                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                                {unreadInboundCount} new
-                            </span>
-                        )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                        Active threads{unreadInboundCount > 0 ? ` · ${unreadInboundCount} awaiting reply` : ""}
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Unified support desk, targeted broadcasts, and campaign delivery logs.
                     </p>
                 </div>
-            </div>
 
-            {/* ── Main Workspace Tabs ────────────────────────────────────────── */}
-            <div className="flex items-center gap-2 border-b border-stone-200 pb-3 dark:border-slate-800">
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("BROADCAST")}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
-                        activeTab === "BROADCAST"
-                            ? "bg-[#16324f] text-white shadow-sm dark:bg-slate-100 dark:text-slate-900"
-                            : "bg-white/80 text-slate-600 hover:bg-stone-100 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                >
-                    <Send size={14} /> Broadcast Campaigns
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-stone-100 p-1 dark:bg-slate-800/80">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("INBOX")}
+                        className={`relative inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all ${
+                            activeTab === "INBOX"
+                                ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                        }`}
+                    >
+                        <MessageCircle size={14} className="text-emerald-500" />
+                        Support Desk
+                        {conversations.length > 0 && (
+                            <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+                                {conversations.length}
+                            </span>
+                        )}
+                        {unreadInboundCount > 0 && (
+                            <span className="relative flex h-2.5 w-2.5">
+                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+                                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+                            </span>
+                        )}
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("INBOX")}
-                    className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
-                        activeTab === "INBOX"
-                            ? "bg-[#16324f] text-white shadow-sm dark:bg-slate-100 dark:text-slate-900"
-                            : "bg-white/80 text-slate-600 hover:bg-stone-100 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                >
-                    <MessageCircle size={14} className="text-emerald-500" /> Live WhatsApp Inbox
-                    {conversations.length > 0 && (
-                        <span className="ml-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-white">
-                            {conversations.length}
-                        </span>
-                    )}
-                    {unreadInboundCount > 0 && (
-                        <span className="relative ml-0.5 flex h-4 w-4 items-center justify-center">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
-                            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500" />
-                        </span>
-                    )}
-                </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("BROADCAST")}
+                        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all ${
+                            activeTab === "BROADCAST"
+                                ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                        }`}
+                    >
+                        <Send size={14} className="text-blue-500" />
+                        Broadcasts
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("HISTORY")}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
-                        activeTab === "HISTORY"
-                            ? "bg-[#16324f] text-white shadow-sm dark:bg-slate-100 dark:text-slate-900"
-                            : "bg-white/80 text-slate-600 hover:bg-stone-100 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                >
-                    <Clock size={14} className="text-amber-500" /> Campaign History
-                    {campaignHistory.length > 0 && (
-                        <span className="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                            {campaignHistory.length}
-                        </span>
-                    )}
-                </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("HISTORY")}
+                        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all ${
+                            activeTab === "HISTORY"
+                                ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                        }`}
+                    >
+                        <Clock size={14} className="text-amber-500" />
+                        History
+                        {campaignHistory.length > 0 && (
+                            <span className="rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                                {campaignHistory.length}
+                            </span>
+                        )}
+                    </button>
+                </div>
             </div>
 
             {/* ── TAB 1: BROADCAST CAMPAIGNS (3-STEP GUIDED WORKFLOW) ───────── */}
@@ -865,44 +929,122 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                 </div>
             )}
 
-            {/* ── TAB 2: DEDICATED FULL-HEIGHT LIVE WHATSAPP INBOX ────────────── */}
+            {/* ── TAB 2: 3-COLUMN SUPPORT DESK ────────────────────────────────── */}
             {activeTab === "INBOX" && (
-                <div className="rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden flex flex-col md:flex-row h-[620px]">
-                    {/* Left: Search & Conversation List */}
-                    <div className="w-full md:w-80 border-r border-stone-200 dark:border-slate-800 flex flex-col bg-stone-50/50 dark:bg-slate-900/50">
-                        <div className="p-3 border-b border-stone-200 dark:border-slate-800">
-                            <div className="relative">
-                                <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
-                                <input
-                                    type="text"
-                                    value={inboxSearch}
-                                    onChange={(e) => setInboxSearch(e.target.value)}
-                                    placeholder="Search conversations..."
-                                    className="w-full rounded-xl border border-stone-200 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                                />
+                <div className="flex h-[680px] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:flex-row">
+                    {/* ── LEFT PANE: Thread Queue ──────────────────────────────── */}
+                    <div className="flex w-full shrink-0 flex-col border-b border-stone-200 bg-stone-50/60 dark:border-slate-800 dark:bg-slate-900/60 lg:w-76 lg:border-b-0 lg:border-r">
+                        <div className="space-y-2 border-b border-stone-200 p-3 dark:border-slate-800">
+                            <div className="flex items-center gap-2">
+                                <div className="relative flex-1">
+                                    <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
+                                    <input
+                                        type="text"
+                                        value={inboxSearch}
+                                        onChange={(e) => setInboxSearch(e.target.value)}
+                                        placeholder="Search..."
+                                        className="w-full rounded-xl border border-stone-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setNewLeadOpen(true)}
+                                    title="New Employer Lead"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-700"
+                                >
+                                    <Plus size={13} /> Lead
+                                </button>
+                            </div>
+                            <div className="flex items-center gap-1">
+                                {(["ALL", "SUPPORT", "LEADS"] as const).map((f) => (
+                                    <button
+                                        key={f}
+                                        type="button"
+                                        onClick={() => setDeskFilter(f)}
+                                        className={`flex-1 rounded-lg py-1 text-[10px] font-bold transition-colors ${
+                                            deskFilter === f
+                                                ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                                                : "bg-white text-slate-500 hover:bg-stone-100 dark:bg-slate-800 dark:text-slate-300"
+                                        }`}
+                                    >
+                                        {f === "ALL" ? "All" : f === "SUPPORT" ? "Support" : `Leads (${leads.length})`}
+                                    </button>
+                                ))}
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto divide-y divide-stone-100 dark:divide-slate-800/60">
-                            {filteredConversations.length === 0 ? (
-                                <div className="p-6 text-center text-xs text-slate-400">
-                                    No active WhatsApp conversations found.
-                                </div>
-                            ) : (
-                                filteredConversations.map((conv) => {
-                                    const isSel = conv.phone === activeConversation?.phone;
-                                    return (
-                                        <button
-                                            key={conv.phone}
-                                            type="button"
-                                            onClick={() => setSelectedPhone(conv.phone)}
-                                            className={`w-full p-3.5 text-left transition-all flex items-start gap-3 ${
+                        <div className="flex-1 divide-y divide-stone-100 overflow-y-auto dark:divide-slate-800/60">
+                            {(deskFilter === "ALL" || deskFilter === "LEADS") &&
+                                leads
+                                    .filter((l) => {
+                                        if (!inboxSearch.trim()) return true;
+                                        const q = inboxSearch.toLowerCase();
+                                        return (
+                                            l.company_name.toLowerCase().includes(q) ||
+                                            l.contact_name.toLowerCase().includes(q) ||
+                                            (l.email || "").toLowerCase().includes(q)
+                                        );
+                                    })
+                                    .map((lead) => {
+                                        const isSel = selectedLeadId === lead.id;
+                                        return (
+                                            <button
+                                                key={`lead-${lead.id}`}
+                                                type="button"
+                                                onClick={() => setSelectedLeadId(lead.id)}
+                                                className={`flex w-full items-start gap-3 p-3.5 text-left transition-all ${
+                                                    isSel
+                                                        ? "border-l-4 border-indigo-500 bg-white shadow-xs dark:bg-slate-800"
+                                                        : "hover:bg-stone-100/70 dark:hover:bg-slate-800/40"
+                                                }`}
+                                            >
+                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                                                    <Building2 size={15} />
+                                                </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                                                            {lead.company_name}
+                                                        </p>
+                                                        <span className="shrink-0 text-[10px] text-slate-400">
+                                                            {new Date(lead.updated_at).toLocaleDateString()}
+                                                        </span>
+                                                    </div>
+                                                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                                        {lead.contact_name}
+                                                    </p>
+                                                    <div className="mt-1.5 flex items-center gap-1.5">
+                                                        <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                                            Lead · {lead.stage}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+
+                            {(deskFilter === "ALL" || deskFilter === "SUPPORT") && (
+                                filteredConversations.length === 0 && deskFilter === "SUPPORT" ? (
+                                    <div className="p-6 text-center text-xs text-slate-400">
+                                        No active WhatsApp conversations found.
+                                    </div>
+                                ) : (
+                                    filteredConversations.map((conv) => {
+                                        const isSel = !selectedLeadId && conv.phone === activeConversation?.phone;
+                                        return (
+                                            <button
+                                                key={conv.phone}
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedLeadId(null);
+                                                    setSelectedPhone(conv.phone);
+                                                }}
+                                            className={`flex w-full items-start gap-3 p-3.5 text-left transition-all ${
                                                 isSel
-                                                    ? "bg-white shadow-xs dark:bg-slate-800 border-l-4 border-emerald-500"
-                                                    : "hover:bg-stone-100/60 dark:hover:bg-slate-800/40"
+                                                    ? "border-l-4 border-emerald-500 bg-white shadow-xs dark:bg-slate-800"
+                                                    : "hover:bg-stone-100/70 dark:hover:bg-slate-800/40"
                                             }`}
                                         >
-                                            {/* Avatar with optional unread pulse ring */}
                                             <div className="relative shrink-0">
                                                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                                                     {(conv.first_name || conv.phone || "U").slice(0, 2).toUpperCase()}
@@ -915,24 +1057,24 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                                                 )}
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <div className="flex items-center justify-between">
+                                                <div className="flex items-center justify-between gap-2">
                                                     <p className={`truncate text-xs ${conv.last_direction === "INBOUND" ? "font-black text-slate-900 dark:text-white" : "font-bold text-slate-700 dark:text-slate-300"}`}>
                                                         {conv.first_name || "WhatsApp User"}
                                                     </p>
-                                                    <span className="text-[10px] text-slate-400">
+                                                    <span className="shrink-0 text-[10px] text-slate-400">
                                                         {new Date(conv.updated_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </span>
                                                 </div>
-                                                <p className={`truncate text-[11px] mt-0.5 ${conv.last_direction === "INBOUND" ? "font-semibold text-slate-700 dark:text-slate-300" : "text-slate-500 dark:text-slate-400"}`}>
+                                                <p className={`mt-0.5 truncate text-[11px] ${conv.last_direction === "INBOUND" ? "font-semibold text-slate-700 dark:text-slate-300" : "text-slate-500 dark:text-slate-400"}`}>
                                                     {conv.last_message || "No messages"}
                                                 </p>
-                                                <div className="mt-1 flex items-center gap-1.5">
-                                                    <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
-                                                        {conv.phone}
+                                                <div className="mt-1.5 flex items-center gap-1.5">
+                                                    <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                        WhatsApp
                                                     </span>
                                                     {conv.last_direction === "INBOUND" && (
-                                                        <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[8px] font-bold text-red-600 dark:bg-red-950 dark:text-red-300">
-                                                            New message
+                                                        <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[9px] font-bold text-red-600 dark:bg-red-950/60 dark:text-red-300">
+                                                            Awaiting reply
                                                         </span>
                                                     )}
                                                 </div>
@@ -940,18 +1082,232 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                                         </button>
                                     );
                                 })
-                            )}
+                            ))}
                         </div>
                     </div>
 
-                    {/* Right: Active Chat Thread Workspace */}
-                    <div className="flex-1 flex flex-col h-full bg-[#efeae2]/40 dark:bg-slate-950/40">
-                        {activeConversation ? (
+                    {/* ── CENTER PANE: Contact & Support Dossier ───────────────── */}
+                    <div className="hidden flex-1 flex-col overflow-y-auto border-r border-stone-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 xl:flex">
+                        {selectedLead ? (
+                            <LeadDossier
+                                lead={selectedLead}
+                                onUpdate={handleUpdateLead}
+                                onDelete={handleDeleteLead}
+                            />
+                        ) : activeConversation ? (
+                            <div className="space-y-5">
+                                {/* Contact Header */}
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#16324f] text-sm font-black text-white dark:bg-slate-700">
+                                            {(activeConversation.first_name || activeConversation.phone).slice(0, 2).toUpperCase()}
+                                        </div>
+                                        <div>
+                                            <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                                                {activeConversation.first_name || "WhatsApp User"}
+                                            </h3>
+                                            <p className="text-xs text-slate-500">{activeConversation.phone}</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab("BROADCAST")}
+                                        className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                    >
+                                        Send Template
+                                    </button>
+                                </div>
+
+                                {/* Status Stepper */}
+                                <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                                    <div className="mb-2 flex items-center justify-between">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                            Thread Status
+                                        </span>
+                                        {replyWindowInfo.hasInbound ? (
+                                            replyWindowInfo.isOpen ? (
+                                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                                                    24h Window Open ({Math.floor(replyWindowInfo.hoursLeft)}h left)
+                                                </span>
+                                            ) : (
+                                                <span className="text-[11px] font-bold text-red-600 dark:text-red-400">
+                                                    Window Expired
+                                                </span>
+                                            )
+                                        ) : (
+                                            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                                                Outbound Only
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="flex-1 rounded-full bg-emerald-500 py-1 text-center text-[10px] font-bold text-white">
+                                            Active
+                                        </span>
+                                        <span className={`flex-1 rounded-full py-1 text-center text-[10px] font-bold ${
+                                            activeConversation.last_direction === "INBOUND"
+                                                ? "bg-amber-500 text-white"
+                                                : "bg-stone-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                                        }`}>
+                                            Awaiting Reply
+                                        </span>
+                                        <span className="flex-1 rounded-full bg-stone-200 py-1 text-center text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                            Resolved
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Contact Details Grid */}
+                                <div className="rounded-xl border border-stone-200 p-4 dark:border-slate-800">
+                                    <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        Contact Details
+                                    </h4>
+                                    <div className="grid grid-cols-2 gap-3 text-xs">
+                                        <div>
+                                            <p className="text-[11px] text-slate-400">Full Name</p>
+                                            <p className="font-semibold text-slate-900 dark:text-white">
+                                                {activeConversation.first_name || "WhatsApp User"}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[11px] text-slate-400">Phone / WhatsApp</p>
+                                            <p className="font-semibold text-slate-900 dark:text-white">
+                                                {activeConversation.phone}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[11px] text-slate-400">Messages</p>
+                                            <p className="font-semibold text-slate-900 dark:text-white">
+                                                {(activeConversation.messages || []).length} total
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[11px] text-slate-400">Last Activity</p>
+                                            <p className="font-semibold text-slate-900 dark:text-white">
+                                                {new Date(activeConversation.updated_at || Date.now()).toLocaleDateString()}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Latest Message Summary */}
+                                <div className="rounded-xl border border-stone-200 p-4 dark:border-slate-800">
+                                    <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        Latest Inbound / Note
+                                    </h4>
+                                    <p className="rounded-lg bg-stone-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                                        {activeConversation.last_message || "No recent message content."}
+                                    </p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                                Select a conversation from the queue to inspect contact details.
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ── RIGHT PANE: Live Conversation & Composer ─────────────── */}
+                    <div className="flex flex-1 flex-col bg-[#efeae2]/35 dark:bg-slate-950/40 lg:w-[420px] lg:flex-none xl:w-[440px]">
+                        {selectedLead ? (
+                            <>
+                                <div className="flex shrink-0 items-center justify-between border-b border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+                                            {selectedLead.company_name.slice(0, 2).toUpperCase()}
+                                        </div>
+                                        <div>
+                                            <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                                                {selectedLead.contact_name}
+                                            </h4>
+                                            <p className="text-[10px] text-slate-500">
+                                                {selectedLead.company_name}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span className="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                                        {selectedLead.stage}
+                                    </span>
+                                </div>
+
+                                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                                    {(leadOutreachLog[selectedLead.id] || []).length === 0 ? (
+                                        <div className="flex h-full flex-col items-center justify-center text-center">
+                                            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                                Direct Outreach to {selectedLead.contact_name}
+                                            </p>
+                                            <p className="mt-1 text-[11px] text-slate-400">
+                                                Send a WhatsApp message or Email below using their saved contact details.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        (leadOutreachLog[selectedLead.id] || []).map((item) => (
+                                            <div key={item.id} className="flex flex-col items-end">
+                                                <div className="max-w-[85%] rounded-2xl rounded-tr-xs bg-indigo-600 p-3 text-xs text-white shadow-xs">
+                                                    <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-200">
+                                                        <span>{item.channel}</span>
+                                                        {item.subject && <span>· {item.subject}</span>}
+                                                    </div>
+                                                    <p className="whitespace-pre-wrap leading-relaxed">{item.message}</p>
+                                                    <div className="mt-1 text-right text-[9px] text-indigo-200">
+                                                        {new Date(item.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+
+                                <div className="shrink-0 space-y-2 border-t border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    <div className="flex items-center justify-between text-[11px]">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-slate-400">Via</span>
+                                            <select
+                                                value={leadChannel}
+                                                onChange={(e) => setLeadChannel(e.target.value as "WHATSAPP" | "EMAIL")}
+                                                className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                            >
+                                                <option value="WHATSAPP">WhatsApp ({selectedLead.phone || "No phone"})</option>
+                                                <option value="EMAIL">Email ({selectedLead.email || "No email"})</option>
+                                            </select>
+                                        </div>
+                                        <span className="text-slate-400">Enter to send</span>
+                                    </div>
+                                    {leadChannel === "EMAIL" && (
+                                        <input
+                                            type="text"
+                                            value={leadEmailSubject}
+                                            onChange={(e) => setLeadEmailSubject(e.target.value)}
+                                            placeholder="Email subject..."
+                                            className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-slate-900 focus:outline-hidden dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                                        />
+                                    )}
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="text"
+                                            value={leadMessage}
+                                            onChange={(e) => setLeadMessage(e.target.value)}
+                                            onKeyDown={(e) => e.key === "Enter" && handleSendLeadMessage()}
+                                            placeholder={`Message ${selectedLead.contact_name} via ${leadChannel === "EMAIL" ? "Email" : "WhatsApp"}...`}
+                                            className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-slate-900 focus:outline-hidden dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleSendLeadMessage}
+                                            disabled={sendingLeadMessage || !leadMessage.trim()}
+                                            className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:opacity-50"
+                                        >
+                                            {sendingLeadMessage ? "..." : "Send"}
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        ) : activeConversation ? (
                             <>
                                 {/* Chat Header */}
-                                <div className="p-3.5 border-b border-stone-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center justify-between shrink-0">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-xs font-bold text-white">
+                                <div className="flex shrink-0 items-center justify-between border-b border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-xs font-bold text-white">
                                             {(activeConversation.first_name || activeConversation.phone).slice(0, 2).toUpperCase()}
                                         </div>
                                         <div>
@@ -961,29 +1317,28 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                                             <p className="text-[10px] text-slate-500">{activeConversation.phone}</p>
                                         </div>
                                     </div>
-                                    {/* Dynamic 24h Reply Window Badge */}
                                     {replyWindowInfo.hasInbound ? (
                                         replyWindowInfo.isOpen ? (
-                                            <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
+                                            <span className="flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                {Math.floor(replyWindowInfo.hoursLeft)}h {Math.round((replyWindowInfo.hoursLeft % 1) * 60)}m window open
+                                                {Math.floor(replyWindowInfo.hoursLeft)}h {Math.round((replyWindowInfo.hoursLeft % 1) * 60)}m open
                                             </span>
                                         ) : (
-                                            <span className="rounded-md bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-600 dark:bg-red-950 dark:text-red-300 flex items-center gap-1">
+                                            <span className="flex items-center gap-1 rounded-md bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600 dark:bg-red-950 dark:text-red-300">
                                                 <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                                                Window Expired — Use Template
+                                                Expired
                                             </span>
                                         )
                                     ) : (
-                                        <span className="rounded-md bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300 flex items-center gap-1">
+                                        <span className="flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                                             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                                            User hasn&apos;t messaged yet
+                                            No inbound yet
                                         </span>
                                     )}
                                 </div>
 
                                 {/* Scrollable Message Bubbles */}
-                                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                                <div className="flex-1 space-y-3 overflow-y-auto p-4">
                                     {(activeConversation.messages || []).map((msg: any) => {
                                         const isInbound = msg.direction === "INBOUND";
                                         return (
@@ -992,10 +1347,10 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                                                 className={`flex flex-col ${isInbound ? "items-start" : "items-end"}`}
                                             >
                                                 <div
-                                                    className={`max-w-[75%] rounded-2xl p-3 text-xs shadow-xs ${
+                                                    className={`max-w-[82%] rounded-2xl p-3 text-xs shadow-xs ${
                                                         isInbound
-                                                            ? "bg-white text-slate-900 dark:bg-slate-800 dark:text-white rounded-tl-xs"
-                                                            : "bg-[#075e54] text-white dark:bg-emerald-900 rounded-tr-xs"
+                                                            ? "rounded-tl-xs bg-white text-slate-900 dark:bg-slate-800 dark:text-white"
+                                                            : "rounded-tr-xs bg-[#075e54] text-white dark:bg-emerald-900"
                                                     }`}
                                                 >
                                                     <p className="whitespace-pre-wrap leading-relaxed">{msg.message_text}</p>
@@ -1009,38 +1364,46 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                                     })}
                                 </div>
 
-                                {/* Reply Input Bar — disabled & replaced with notice when window expired */}
+                                {/* Pinned Bottom Composer */}
                                 {replyWindowInfo.hasInbound && !replyWindowInfo.isOpen ? (
-                                    <div className="p-3 border-t border-stone-200 bg-red-50 dark:border-slate-800 dark:bg-red-950/30 flex items-center justify-between gap-2 shrink-0">
-                                        <p className="text-[11px] text-red-600 dark:text-red-300 font-medium">
-                                            ⚠ The 24-hour reply window has closed. You can only reach this user via a template broadcast.
+                                    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-stone-200 bg-red-50 p-3 dark:border-slate-800 dark:bg-red-950/30">
+                                        <p className="text-[11px] font-medium text-red-600 dark:text-red-300">
+                                            ⚠ 24h window closed. Use a template broadcast.
                                         </p>
                                         <button
                                             type="button"
                                             onClick={() => setActiveTab("BROADCAST")}
-                                            className="shrink-0 rounded-xl bg-[#16324f] px-3 py-2 text-[11px] font-bold text-white hover:bg-[#1e4a72] transition-colors"
+                                            className="shrink-0 rounded-xl bg-[#16324f] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1e4a72]"
                                         >
                                             Open Broadcast
                                         </button>
                                     </div>
                                 ) : (
-                                    <div className="p-3 border-t border-stone-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center gap-2 shrink-0">
-                                        <input
-                                            type="text"
-                                            value={replyText}
-                                            onChange={(e) => setReplyText(e.target.value)}
-                                            onKeyDown={(e) => e.key === "Enter" && handleSendLiveReply()}
-                                            placeholder="Type your WhatsApp reply..."
-                                            className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-slate-900 focus:outline-hidden dark:border-slate-800 dark:bg-slate-800 dark:text-white"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={handleSendLiveReply}
-                                            disabled={sendingReply || !replyText.trim()}
-                                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-                                        >
-                                            {sendingReply ? "Sending..." : "Reply"}
-                                        </button>
+                                    <div className="shrink-0 border-t border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                        <div className="mb-2 flex items-center justify-between text-[11px]">
+                                            <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                Via WhatsApp
+                                            </span>
+                                            <span className="text-slate-400">Press Enter to send</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="text"
+                                                value={replyText}
+                                                onChange={(e) => setReplyText(e.target.value)}
+                                                onKeyDown={(e) => e.key === "Enter" && handleSendLiveReply()}
+                                                placeholder="Type your WhatsApp reply..."
+                                                className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-slate-900 focus:outline-hidden dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleSendLiveReply}
+                                                disabled={sendingReply || !replyText.trim()}
+                                                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                                            >
+                                                {sendingReply ? "..." : "Send"}
+                                            </button>
+                                        </div>
                                     </div>
                                 )}
                             </>
@@ -1118,6 +1481,17 @@ export default function CommunicationsClient({ initialCounts }: { initialCounts:
                     </div>
                 </div>
             )}
+
+            <NewLeadModal
+                open={newLeadOpen}
+                onClose={() => setNewLeadOpen(false)}
+                onCreated={(lead) => {
+                    setLeads((prev) => [lead, ...prev]);
+                    setSelectedLeadId(lead.id);
+                    setActiveTab("INBOX");
+                    toast.success(`Added ${lead.company_name} to Employer Leads`);
+                }}
+            />
         </div>
     );
 }
