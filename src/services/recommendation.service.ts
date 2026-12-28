@@ -110,25 +110,59 @@ export class RecommendationService {
     const seekerProfile: SeekerProfile = {
       skills: seeker.skills || [],
       experience: seeker.experience || [],
-      qualification: resolveHighestEducationQualification(null, seeker.education || []),
+      qualification:
+        resolveHighestEducationQualification(seeker.qualification, seeker.education || []) ||
+        seeker.qualification ||
+        null,
       education: seeker.education || [],
       certifications: [],
       _domain_name: (seeker.qualification_domains as any)?.name || null,
     };
 
-    // Fetch active jobs for recommendation scoring
-    const { data: activeJobs, error: activeErr } = await supabase
-      .from('jobs')
-      .select('id')
-      .eq('status', 'ACTIVE')
-      .order('created_at', { ascending: false })
-      .limit(100);
+    // Fetch active jobs domain-first (paginated), then fall back to latest global active jobs
+    const jobIdSet = new Set<string>();
 
-    if (activeErr || !activeJobs || activeJobs.length === 0) {
-      return [];
+    if (seeker.domain_id) {
+      const PAGE_SIZE = 500;
+      let offset = 0;
+      while (true) {
+        const { data: domainJobs, error: domainErr } = await supabase
+          .from('jobs')
+          .select('id')
+          .eq('status', 'ACTIVE')
+          .eq('domain_id', seeker.domain_id)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1);
+
+        if (domainErr || !domainJobs || domainJobs.length === 0) break;
+
+        for (const j of domainJobs) {
+          jobIdSet.add(j.id);
+        }
+
+        if (domainJobs.length < PAGE_SIZE) break;
+        offset += PAGE_SIZE;
+      }
     }
 
-    const jobIds = activeJobs.map((j: any) => j.id);
+    if (jobIdSet.size === 0) {
+      const { data: activeJobs, error: activeErr } = await supabase
+        .from('jobs')
+        .select('id')
+        .eq('status', 'ACTIVE')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (activeErr || !activeJobs || activeJobs.length === 0) {
+        return [];
+      }
+
+      for (const j of activeJobs) {
+        jobIdSet.add(j.id);
+      }
+    }
+
+    const jobIds = Array.from(jobIdSet);
     const jobsRes = await fetchJobsWithEmployers(supabase, jobIds, { status: "ACTIVE" });
     const jobsList = jobsRes.data || [];
 
@@ -219,15 +253,40 @@ export class RecommendationService {
       throw new Error("Unable to retrieve job requirements for candidate matching.");
     }
 
-    // 3. Fetch candidate job seekers directly
-    const { data: seekerRows, error: seekerRowsError } = await supabase
-      .from('job_seekers')
-      .select('id, full_name, bio, location, skills, completion, experience, education, qualification, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
-      .limit(200);
+    // 3. Fetch candidate job seekers domain-first (paginated)
+    let seekerRows: any[] = [];
+    if (job.domain_id) {
+      const PAGE_SIZE = 500;
+      let offset = 0;
+      while (true) {
+        const { data: domainRows, error: domainErr } = await supabase
+          .from('job_seekers')
+          .select('id, full_name, bio, location, skills, completion, experience, education, qualification, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
+          .eq('domain_id', job.domain_id)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1);
 
-    if (seekerRowsError) {
-      console.error("[RecommendationService] Error fetching candidate rows:", seekerRowsError);
-      return [];
+        if (domainErr) {
+          console.error("[RecommendationService] Error fetching domain candidate rows:", domainErr);
+          break;
+        }
+        if (!domainRows || domainRows.length === 0) break;
+
+        seekerRows.push(...domainRows);
+        if (domainRows.length < PAGE_SIZE) break;
+        offset += PAGE_SIZE;
+      }
+    } else {
+      const { data: fallbackRows, error: seekerRowsError } = await supabase
+        .from('job_seekers')
+        .select('id, full_name, bio, location, skills, completion, experience, education, qualification, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
+        .limit(200);
+
+      if (seekerRowsError) {
+        console.error("[RecommendationService] Error fetching candidate rows:", seekerRowsError);
+        return [];
+      }
+      seekerRows = fallbackRows || [];
     }
 
     const filteredSeekers = (seekerRows || []).filter((seeker: any) => {
@@ -265,7 +324,10 @@ export class RecommendationService {
         const seekerProfile: SeekerProfile = {
           skills: seeker.skills || [],
           experience: seeker.experience || [],
-          qualification: resolveHighestEducationQualification(null, seeker.education || []),
+          qualification:
+            resolveHighestEducationQualification(seeker.qualification, seeker.education || []) ||
+            seeker.qualification ||
+            null,
           education: seeker.education || [],
           certifications: certList,
           _domain_name: (seeker.qualification_domains as any)?.name || null,
@@ -289,15 +351,33 @@ export class RecommendationService {
 
     const finalCandidatesPool = pass1.length >= 3 ? pass1 : [...pass1, ...pass2];
 
+    // Optionally fetch cached vector similarities once for match percentages (does not expand domain pool)
+    const vectorSimilarityMap = new Map<string, number>();
+    if (job.embedding) {
+      const { data: vectorMatches, error: rpcError } = await supabase.rpc("match_candidates", {
+        query_embedding: job.embedding,
+        match_threshold: 0.0,
+        match_count: 200,
+      });
+      if (!rpcError && Array.isArray(vectorMatches)) {
+        for (const m of vectorMatches) {
+          vectorSimilarityMap.set(m.id, m.similarity || 0);
+        }
+      }
+    }
+
     const seekerMatches: RecommendedCandidate[] = finalCandidatesPool
-      .map(({ seeker, structuredMatch }: any) => ({
-        ...seeker,
-        similarity: structuredMatch.score / 100,
-        hard_match_score: structuredMatch.score,
-        hard_match_breakdown: structuredMatch.breakdown,
-        hard_match_reasons: structuredMatch.reasons,
-        hard_match_passed: structuredMatch.passed,
-      }))
+      .map(({ seeker, structuredMatch }: any) => {
+        const vectorSim = vectorSimilarityMap.get(seeker.id);
+        return {
+          ...seeker,
+          similarity: typeof vectorSim === "number" ? vectorSim : structuredMatch.score / 100,
+          hard_match_score: structuredMatch.score,
+          hard_match_breakdown: structuredMatch.breakdown,
+          hard_match_reasons: structuredMatch.reasons,
+          hard_match_passed: structuredMatch.passed,
+        };
+      })
       .sort((a: any, b: any) => b.hard_match_score - a.hard_match_score)
       .slice(0, limit);
 

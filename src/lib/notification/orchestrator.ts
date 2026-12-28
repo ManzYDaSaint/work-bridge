@@ -10,7 +10,12 @@ import { sendStandardJobMatchEmail } from "./email-matching";
  * Resolves full education certificate details (e.g. "Bachelors Degree In Social Science")
  * from seeker.education JSON array if present, rather than relying solely on highest tier string.
  */
-export async function computeMatchScore(supabase: any, job: any, seeker: any) {
+export async function computeMatchScore(
+  supabase: any,
+  job: any,
+  seeker: any,
+  precomputedVectorSimilarity?: number
+) {
   // Resolve exact specific certificate/degree title from the detailed education history array
   const resolvedQual = resolveHighestEducationQualification(seeker.qualification, seeker.education) || seeker.qualification;
 
@@ -88,7 +93,10 @@ export async function computeMatchScore(supabase: any, job: any, seeker: any) {
   // Vector boost
   let vectorSimilarity = 0;
   let vectorBoost = 0;
-  if (job.embedding) {
+  if (typeof precomputedVectorSimilarity === "number") {
+    vectorSimilarity = precomputedVectorSimilarity;
+    vectorBoost = vectorSimilarity > 0 ? Math.round((vectorSimilarity - 0.5) * 20) : 0;
+  } else if (job.embedding) {
     const { data: vectorMatches } = await supabase.rpc("match_candidates", {
       query_embedding: job.embedding,
       match_threshold: 0.15,

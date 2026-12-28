@@ -20,7 +20,11 @@ import { getMatchDispatchMode } from "@/lib/notification/settings";
 import { processNotificationQueue } from "@/lib/notification/worker";
 import { emitSystemEvent } from "@/lib/mission-control";
 import { notifyAdmin, createNotification } from "@/lib/notifications";
-import { passesJobHardRequirements, SeekerProfile } from "@/lib/matching-helpers";
+import {
+  passesJobHardRequirements,
+  resolveHighestEducationQualification,
+  SeekerProfile,
+} from "@/lib/matching-helpers";
 
 export interface MatchDispatchOptions {
   jobId: string;
@@ -32,7 +36,13 @@ export interface MatchDispatchSummary {
   jobTitle: string;
   domainId?: string | null;
   domainName?: string | null;
+  domainCandidates: number;
+  vectorCandidates: number;
   totalEvaluated: number;
+  droppedByHardReq: number;
+  droppedByKnockout: number;
+  droppedByScore: number;
+  droppedByDedup: number;
   premiumMatches: number;
   premiumDispatched: number;
   freeMatches: number;
@@ -53,7 +63,13 @@ export async function runMatchDispatchAgent(
     jobTitle: "",
     domainId: null,
     domainName: null,
+    domainCandidates: 0,
+    vectorCandidates: 0,
     totalEvaluated: 0,
+    droppedByHardReq: 0,
+    droppedByKnockout: 0,
+    droppedByScore: 0,
+    droppedByDedup: 0,
     premiumMatches: 0,
     premiumDispatched: 0,
     freeMatches: 0,
@@ -123,36 +139,71 @@ export async function runMatchDispatchAgent(
       }).catch(() => {/* silently ignore import errors */});
     }
 
-    // 2. Fetch candidates via Vector RPC or fallback query
-    let candidateIds: string[] = [];
+    // 2. Fetch candidates: always include all seekers in job.domain_id (paginated)
+    //    and merge vector matches as a union + similarity lookup map.
+    const candidateIdSet = new Set<string>();
+    const vectorSimilarityMap = new Map<string, number>();
+
+    if (job.domain_id) {
+      const PAGE_SIZE = 500;
+      let offset = 0;
+      while (true) {
+        const { data: domainSeekers, error: domainErr } = await supabase
+          .from("job_seekers")
+          .select("id")
+          .eq("domain_id", job.domain_id)
+          .order("created_at", { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1);
+
+        if (domainErr) {
+          summary.errors.push(`Domain candidate query error: ${domainErr.message}`);
+          break;
+        }
+        if (!domainSeekers || domainSeekers.length === 0) break;
+
+        for (const s of domainSeekers) {
+          candidateIdSet.add(s.id);
+        }
+        summary.domainCandidates += domainSeekers.length;
+
+        if (domainSeekers.length < PAGE_SIZE) break;
+        offset += PAGE_SIZE;
+      }
+    }
 
     if (job.embedding) {
       const { data: vectorMatches, error: rpcError } = await supabase.rpc("match_candidates", {
         query_embedding: job.embedding,
         match_threshold: 0.15,
-        match_count: 100,
+        match_count: 200,
       });
 
       if (!rpcError && Array.isArray(vectorMatches) && vectorMatches.length > 0) {
-        candidateIds = vectorMatches.map((m: any) => m.id);
+        summary.vectorCandidates = vectorMatches.length;
+        for (const m of vectorMatches) {
+          vectorSimilarityMap.set(m.id, m.similarity || 0);
+          // Only use vector matches for discovery when job has no domain_id
+          if (!job.domain_id) {
+            candidateIdSet.add(m.id);
+          }
+        }
       }
     }
 
-    // Fallback: If no vector matches, fetch active seekers within same domain or recent seekers
-    if (candidateIds.length === 0) {
-      let query = supabase
+    // Fallback: only if job has no domain_id and vector search produced no candidates
+    if (!job.domain_id && candidateIdSet.size === 0) {
+      const { data: fallbackSeekers } = await supabase
         .from("job_seekers")
         .select("id")
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(200);
 
-      if (job.domain_id) {
-        query = query.eq("domain_id", job.domain_id);
+      for (const s of fallbackSeekers || []) {
+        candidateIdSet.add(s.id);
       }
-
-      const { data: fallbackSeekers } = await query;
-      candidateIds = (fallbackSeekers || []).map((s: any) => s.id);
     }
+
+    const candidateIds = Array.from(candidateIdSet);
 
     if (candidateIds.length === 0) {
       console.log(`[MatchDispatchAgent] No candidates found to evaluate for job ${jobId}.`);
@@ -208,11 +259,17 @@ export async function runMatchDispatchAgent(
         ? seeker.notification_preferences[0]
         : seeker.notification_preferences;
 
+      // Resolve full qualification title from education history to match computeMatchScore
+      const resolvedQual =
+        resolveHighestEducationQualification(seeker.qualification, seeker.education) ||
+        seeker.qualification ||
+        null;
+
       // Basic hard requirements knockout gate
       const seekerProfile: SeekerProfile = {
         skills: seeker.skills || [],
         experience: seeker.experience || [],
-        qualification: seeker.qualification || null,
+        qualification: resolvedQual,
         education: seeker.education || [],
         certifications: [],
         _domain_name: (seeker.qualification_domains as any)?.name || null,
@@ -220,17 +277,21 @@ export async function runMatchDispatchAgent(
 
       const hardPass = passesJobHardRequirements(job, seekerProfile);
       if (!hardPass.passed) {
+        summary.droppedByHardReq++;
         continue;
       }
 
       // Compute weighted match score with LLM skill analysis & domain validation
-      const matchRes = await computeMatchScore(supabase, job, seeker);
+      const cachedSimilarity = vectorSimilarityMap.get(seeker.id) ?? 0;
+      const matchRes = await computeMatchScore(supabase, job, seeker, cachedSimilarity);
       if (!matchRes.passedKnockout) {
+        summary.droppedByKnockout++;
         continue;
       }
 
       const threshold = userPrefs?.min_match_score || 50;
       if (matchRes.finalScore < threshold) {
+        summary.droppedByScore++;
         continue;
       }
 
@@ -245,6 +306,7 @@ export async function runMatchDispatchAgent(
         .maybeSingle();
 
       if (existingQueue) {
+        summary.droppedByDedup++;
         continue; // Already notified or in queue for this channel
       }
 
