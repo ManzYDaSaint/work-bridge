@@ -63,7 +63,7 @@ export async function GET(
     if (auth.role === "EMPLOYER") {
         const { data: employerData } = await supabase
             .from("employers")
-            .select("company_name")
+            .select("company_name, contact_limit_bonus")
             .eq("id", auth.userId)
             .single();
 

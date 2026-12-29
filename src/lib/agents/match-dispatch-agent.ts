@@ -216,7 +216,7 @@ export async function runMatchDispatchAgent(
       .select(`
         id,
         full_name,
-        qualification,
+        education_level,
         education,
         skills,
         experience,

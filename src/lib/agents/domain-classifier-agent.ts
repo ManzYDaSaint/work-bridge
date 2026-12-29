@@ -43,6 +43,7 @@ export interface JobClassifierInput {
 export interface SeekerClassifierInput {
   target: "SEEKER";
   recordId: string;         // job_seekers.id (= users.id)
+  qualification?: string | null;
   education: Array<Record<string, any>> | null;
   currentDomainId?: string | null;
 }

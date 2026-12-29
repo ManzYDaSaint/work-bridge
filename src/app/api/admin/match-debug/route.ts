@@ -30,7 +30,7 @@ export async function GET() {
   const { data: seekers } = await supabase
     .from("job_seekers")
     .select(
-      "id, user_id, full_name, qualification, education, skills, experience, location, phone, domain_id, qualification_domains(name), notification_preferences(whatsapp_enabled, min_match_score)"
+      "id, user_id, full_name, education_level, education, skills, experience, location, phone, domain_id, qualification_domains(name), notification_preferences(whatsapp_enabled, min_match_score)"
     )
     .in("id", premiumSeekerIds.length ? premiumSeekerIds : ["__none__"]);
 

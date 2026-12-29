@@ -113,6 +113,16 @@ export async function validateAuth(
         }
     }
 
+    if (!role) {
+        return {
+            userId: user.id,
+            email: user.email,
+            role: "JOB_SEEKER",
+            user,
+            error: NextResponse.json({ error: "User identity verification failed. Role not found." }, { status: 403 })
+        };
+    }
+
     // Check if the role is allowed
     if (allowedRoles && !allowedRoles.includes(role)) {
         return {

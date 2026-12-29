@@ -15,7 +15,8 @@ export function evaluateCandidateMatch(
     seeker: {
         skills: string[];
         experience: any[];
-        qualification: string | null;
+        education_level?: string | null;
+        qualification?: string | null;
         education?: any[] | null;
     },
     job: {
@@ -82,7 +83,7 @@ export function evaluateCandidateMatch(
 
     const qualEval = evaluateQualificationMatch(
         job.qualification,
-        seeker.education_level,
+        seeker.education_level ?? seeker.qualification ?? null,
         job.title,
         seeker.skills,
         seeker.education,

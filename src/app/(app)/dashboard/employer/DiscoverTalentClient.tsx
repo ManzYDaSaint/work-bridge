@@ -17,6 +17,7 @@ interface SeekerCard {
     experience: any[];
     education: any[];
     qualification: string | null;
+    education_level?: string | null;
     avatar_url: string | null;
     seniority_level: string | null;
     employment_type: string | null;
