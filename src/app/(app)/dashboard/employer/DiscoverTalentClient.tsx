@@ -399,11 +399,11 @@ export default function DiscoverTalentClient({
                                                     {seeker.seniority_level}
                                                 </div>
                                             )}
-                                            {seeker.qualification && (
-                                                <div className="flex items-center gap-1.5 line-clamp-1" title={(Array.isArray(seeker.education) && seeker.education[0]?.certificate) || seeker.qualification}>
+                                            {seeker.education_level && (
+                                                <div className="flex items-center gap-1.5 line-clamp-1" title={(Array.isArray(seeker.education) && seeker.education[0]?.certificate) || seeker.education_level}>
                                                     <GraduationCap size={14} className="shrink-0 opacity-70" />
                                                     <span className="truncate">
-                                                        {(Array.isArray(seeker.education) && (seeker.education[0]?.certificate || seeker.education[0]?.degree || seeker.education[0]?.qualification)) || seeker.qualification}
+                                                        {(Array.isArray(seeker.education) && seeker.education[0]?.certificate) || seeker.education_level}
                                                     </span>
                                                 </div>
                                             )}

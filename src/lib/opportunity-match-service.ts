@@ -260,7 +260,7 @@ function scoreOpportunityMatch(
     if (opportunity.education_requirements && opportunity.education_requirements.trim().toLowerCase() !== "any") {
         const qualEval = evaluateQualificationMatch(
             opportunity.education_requirements,
-            seeker.qualification,
+            seeker.education_level,
             opportunity.title,
             seeker.skills,
             seeker.education

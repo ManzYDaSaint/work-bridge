@@ -29,6 +29,7 @@ type MeData = {
         full_name?: string;
         location?: string;
         bio?: string;
+        education_level?: string;
         qualification?: string;
         skills?: string[];
         seniorityLevel?: string;
@@ -494,7 +495,7 @@ function Step1({
             <div className="space-y-1.5">
                 <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
                     <GraduationCap size={12} />
-                    Highest Qualification *
+                    Education Level *
                 </label>
                 <select
                     value={qualification}
@@ -502,7 +503,7 @@ function Step1({
                     required
                     className={inputCls}
                 >
-                    <option value="">Select highest qualification</option>
+                    <option value="">Select education level</option>
                     {QUALIFICATIONS.map((q) => (
                         <option key={q} value={q}>{q}</option>
                     ))}
@@ -783,7 +784,7 @@ export function JobSeekerOnboarding({ me }: { me: NonNullable<MeData> }) {
     const [full_name, setFullName] = useState(me.jobSeeker?.full_name || "");
     const [location, setLocation] = useState(me.jobSeeker?.location || "");
     const [bio, setBio] = useState(me.jobSeeker?.bio || "");
-    const [qualification, setQualification] = useState(me.jobSeeker?.qualification || "");
+    const [qualification, setQualification] = useState(me.jobSeeker?.education_level || me.jobSeeker?.qualification || "");
 
     // Step 2
     const [education, setEducation] = useState<Education[]>(
@@ -815,7 +816,7 @@ export function JobSeekerOnboarding({ me }: { me: NonNullable<MeData> }) {
                     full_name,
                     location,
                     bio,
-                    qualification,
+                    education_level: qualification,
                     skills,
                     seniorityLevel: seniorityLevel || undefined,
                     employmentType: employmentType || undefined,
@@ -837,7 +838,7 @@ export function JobSeekerOnboarding({ me }: { me: NonNullable<MeData> }) {
             if (step === 1) {
                 if (!full_name.trim()) return toast.error("Please enter your full name.");
                 if (!location.trim()) return toast.error("Please enter your location.");
-                if (!qualification) return toast.error("Please select your highest qualification.");
+                if (!qualification) return toast.error("Please select your education level.");
                 if (!bio.trim()) return toast.error("Please add a professional bio.");
             }
             if (step === 2) {
@@ -882,7 +883,7 @@ export function JobSeekerOnboarding({ me }: { me: NonNullable<MeData> }) {
                             full_name,
                             location,
                             bio,
-                            qualification,
+                            education_level: qualification,
                             skills,
                             seniorityLevel: seniorityLevel || undefined,
                             employmentType: employmentType || undefined,

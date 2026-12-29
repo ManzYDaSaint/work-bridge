@@ -10,7 +10,6 @@ import {
     ArrowRight,
     Users,
     Building2,
-    Search,
     MapPin,
     Zap,
     Shield,
@@ -22,6 +21,8 @@ import {
     Clock,
     UserCheck,
     Check,
+    Download,
+    Smartphone,
 } from "lucide-react";
 
 const sectionVariants: Variants = {
@@ -128,6 +129,57 @@ export function HeroSection() {
                             {text}
                         </span>
                     ))}
+                </div>
+            </motion.div>
+        </section>
+    );
+}
+
+export function AndroidAppCard() {
+    return (
+        <section className="px-4 sm:px-6 max-w-6xl mx-auto">
+            <motion.div
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, margin: "-40px" }}
+                variants={sectionVariants}
+                className="rounded-[2rem] border border-stone-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-6 sm:p-8 shadow-sm transition-colors"
+            >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+                    <div className="flex items-start gap-4">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-200/80 bg-emerald-50 text-emerald-600 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-400">
+                            <Smartphone size={22} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                                    Download Android App
+                                </h2>
+                                <span className="inline-flex items-center rounded-full border border-sky-200/80 bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300">
+                                    Job Seekers Only
+                                </span>
+                                <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                                    Beta
+                                </span>
+                            </div>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xl leading-relaxed">
+                                Browse roles, apply faster, and track your applications right from your phone. This app is built exclusively for <strong className="font-semibold text-slate-700 dark:text-slate-200">job seekers</strong> — employers can manage hiring on the web.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col items-stretch sm:items-end gap-1.5 shrink-0">
+                        <a
+                            href="/api/app/download"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white hover:bg-slate-800 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 shadow-sm transition-all active:scale-[0.98] whitespace-nowrap"
+                        >
+                            <Download size={17} />
+                            Download APK
+                        </a>
+                        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 text-center sm:text-right">
+                            Android APK · Free &amp; safe
+                        </span>
+                    </div>
                 </div>
             </motion.div>
         </section>

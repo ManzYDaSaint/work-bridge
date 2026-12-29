@@ -48,7 +48,7 @@ async function getCareerProfile(slug: string) {
 
     const { data } = await supabase
         .from("job_seekers")
-        .select("id, full_name, bio, location, skills, experience, education, qualification, avatar_url, salary_expectation, seniority_level, employment_type, has_badge, search_intent, profile_visibility")
+        .select("id, full_name, bio, location, skills, experience, education, education_level, avatar_url, salary_expectation, seniority_level, employment_type, has_badge, search_intent, profile_visibility")
         .eq("public_slug", slug)
         .maybeSingle();
 
@@ -75,14 +75,6 @@ function year(value?: string | null) {
     if (!value) return null;
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? value : String(date.getFullYear());
-}
-
-function hostName(url: string) {
-    try {
-        return new URL(url).hostname.replace(/^www\./, "");
-    } catch {
-        return url;
-    }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

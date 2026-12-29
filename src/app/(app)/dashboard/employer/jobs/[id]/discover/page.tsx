@@ -28,14 +28,7 @@ export default async function JobDiscoveryPage({
 
     // (Note: embedding check removed — matching uses rule engine directly)
 
-    // 2. Fetch Quota
-    const { data: quota } = await supabase
-        .from("user_quotas")
-        .select("discovery_count")
-        .eq("user_id", user.id)
-        .single();
-    
-    const usage = quota?.discovery_count || 0;
+    const usage = 0;
     const FREE_LIMIT = 30;
 
     // 3. Use the unified discovery service for matched candidates

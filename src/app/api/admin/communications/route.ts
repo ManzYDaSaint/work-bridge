@@ -183,7 +183,7 @@ async function getWhatsAppConversations() {
     
     const { data: seekers } = await supabase
         .from("job_seekers")
-        .select("id, user_id, full_name, phone, is_subscribed");
+        .select("id, full_name, phone, is_subscribed");
 
     const seekerPhoneMap = new Map<string, any>();
     (seekers || []).forEach((s: any) => {

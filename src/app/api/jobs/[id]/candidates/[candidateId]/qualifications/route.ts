@@ -25,7 +25,7 @@ export const GET = withAuth(async (_request, auth, { params }) => {
 
     const { data: certs, error: certsErr } = await supabase
         .from("certificates")
-        .select("id, url, file_name, parsed_qualification, parsed_cert_name, is_name_verified, created_at")
+        .select("id, credential_url, title, issuer, is_verified, created_at")
         .eq("seeker_id", candidateId)
         .order("created_at", { ascending: true });
 
@@ -33,10 +33,10 @@ export const GET = withAuth(async (_request, auth, { params }) => {
 
     const mapped = (certs || []).map(c => ({
         id: c.id,
-        url: c.url,
-        fileName: c.file_name,
-        parsedQualification: c.parsed_qualification,
-        isNameVerified: c.is_name_verified,
+        url: c.credential_url,
+        fileName: c.title,
+        parsedQualification: c.issuer || c.title,
+        isNameVerified: c.is_verified,
         createdAt: c.created_at,
     }));
 

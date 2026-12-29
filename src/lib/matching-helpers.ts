@@ -261,7 +261,7 @@ export function scoreJobSeekerMatch(
   // Fields: seeker._domain_name (resolved from domain_id FK), job._domain_name (same pattern).
   const qualEval = evaluateQualificationMatch(
     job.qualification,
-    seeker.qualification,
+    seeker.education_level,
     (job as any).title,
     seeker.skills,
     seeker.education,
@@ -323,7 +323,7 @@ export function scoreJobSeekerMatch(
         passed: qualificationPassed,
         score: qualificationScore,
         required: job.qualification || null,
-        actual: seeker.qualification || null,
+        actual: seeker.education_level || null,
       },
       experience: {
         passed: experienceRequired === 0 || yearsExperience >= experienceRequired,

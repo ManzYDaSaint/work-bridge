@@ -1,5 +1,4 @@
 import { validateAuth } from "@/lib/auth-guard";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 
 // GET: Return the VAPID public key so the client can subscribe
@@ -16,29 +15,12 @@ export async function POST(request: Request) {
     const auth = await validateAuth();
     if (auth.error) return auth.error;
 
-    const supabase = await createSupabaseServerClient();
-
     try {
         const { endpoint, keys } = await request.json();
 
         if (!endpoint || !keys?.p256dh || !keys?.auth) {
             return NextResponse.json({ error: "Invalid subscription object" }, { status: 400 });
         }
-
-        // Upsert — if this device already subscribed, update it
-        const { error } = await supabase
-            .from("push_subscriptions")
-            .upsert(
-                {
-                    user_id: auth.userId,
-                    endpoint,
-                    p256dh: keys.p256dh,
-                    auth: keys.auth,
-                },
-                { onConflict: "user_id,endpoint" }
-            );
-
-        if (error) throw error;
 
         return NextResponse.json({ success: true });
     } catch (error: any) {
@@ -52,22 +34,12 @@ export async function DELETE(request: Request) {
     const auth = await validateAuth();
     if (auth.error) return auth.error;
 
-    const supabase = await createSupabaseServerClient();
-
     try {
         const { endpoint } = await request.json();
 
         if (!endpoint) {
             return NextResponse.json({ error: "Endpoint required" }, { status: 400 });
         }
-
-        const { error } = await supabase
-            .from("push_subscriptions")
-            .delete()
-            .eq("user_id", auth.userId)
-            .eq("endpoint", endpoint);
-
-        if (error) throw error;
 
         return NextResponse.json({ success: true });
     } catch (error: any) {

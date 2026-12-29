@@ -7,7 +7,7 @@ import {
   resolveHighestEducationQualification,
 } from "@/lib/matching-helpers";
 
-export async function GET(request: Request) {
+export async function GET() {
   const auth = await validateAuth(["ADMIN"], false);
   if (auth.error) return auth.error;
 
@@ -48,8 +48,8 @@ export async function GET(request: Request) {
       : seeker.notification_preferences;
 
     const resolvedQual =
-      resolveHighestEducationQualification(seeker.qualification, seeker.education) ||
-      seeker.qualification;
+      resolveHighestEducationQualification(seeker.education_level, seeker.education) ||
+      seeker.education_level;
 
     const seekerProfile: SeekerProfile = {
       qualification: resolvedQual || null,
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
     const seekerEntry: any = {
       seekerId: seeker.id,
       name: seeker.full_name,
-      qualification: seeker.qualification,
+      qualification: seeker.education_level,
       resolvedQual,
       hasPhone: !!seeker.phone,
       whatsappEnabled: prefs?.whatsapp_enabled,

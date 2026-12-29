@@ -124,7 +124,7 @@ export async function proxy(request: NextRequest) {
                 .select(`
                     role,
                     onboarding_completed_at,
-                    seeker:job_seekers(full_name, location, bio, qualification, skills),
+                    seeker:job_seekers(full_name, location, bio, education_level, skills),
                     employer:employers!employers_user_id_fkey(company_name, industry, location)
                 `)
                 .eq("id", user.id)

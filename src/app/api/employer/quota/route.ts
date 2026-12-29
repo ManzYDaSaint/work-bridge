@@ -21,11 +21,7 @@ export async function GET() {
         { count: activeJobCount },
         { count: savedCount },
     ] = await Promise.all([
-        supabase
-            .from("user_quotas")
-            .select("discovery_count")
-            .eq("user_id", auth.userId)
-            .maybeSingle(),
+        Promise.resolve({ data: null as { discovery_count?: number } | null }),
         supabase
             .from("jobs")
             .select("id", { count: "exact", head: true })

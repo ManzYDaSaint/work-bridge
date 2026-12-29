@@ -63,7 +63,7 @@ export async function GET(
     if (auth.role === "EMPLOYER") {
         const { data: employerData } = await supabase
             .from("employers")
-            .select("company_name, contact_limit_bonus")
+            .select("company_name")
             .eq("id", auth.userId)
             .single();
 
@@ -134,7 +134,7 @@ export async function GET(
         employment_type: seeker.employment_type,
         employment_status: seeker.employment_status ?? null,
         search_intent: seeker.search_intent,
-        qualification: seeker.qualification,
+        qualification: seeker.education_level,
         // Contact gating — driven by monthly view limit, not plan
         isContactGated: !canSeeContact,
         contactLimitReached,   // true = limit hit (vs. anonymous = different message)

@@ -9,20 +9,20 @@ export async function GET() {
 
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
-        .from("job_seekers")
-        .select("preferred_work_modes, preferred_job_types, preferred_locations, preferred_skills")
-        .eq("id", auth.userId)
-        .single();
+        .from("notification_preferences")
+        .select("employment_types, districts, job_categories")
+        .eq("seeker_id", auth.userId)
+        .maybeSingle();
 
     if (error && error.code !== "PGRST116") {
         return NextResponse.json({ error: "Failed to load preferences" }, { status: 500 });
     }
 
     return NextResponse.json({
-        preferredWorkModes: data?.preferred_work_modes || [],
-        preferredJobTypes: data?.preferred_job_types || [],
-        preferredLocations: data?.preferred_locations || [],
-        preferredSkills: data?.preferred_skills || [],
+        preferredWorkModes: [],
+        preferredJobTypes: data?.employment_types || [],
+        preferredLocations: data?.districts || [],
+        preferredSkills: data?.job_categories || [],
     });
 }
 
@@ -34,14 +34,13 @@ export async function PUT(request: Request) {
     const supabase = await createSupabaseServerClient();
 
     const { error } = await supabase
-        .from("job_seekers")
+        .from("notification_preferences")
         .upsert({
-            id: auth.userId,
-            preferred_work_modes: body.preferredWorkModes || [],
-            preferred_job_types: body.preferredJobTypes || [],
-            preferred_locations: body.preferredLocations || [],
-            preferred_skills: body.preferredSkills || [],
-        });
+            seeker_id: auth.userId,
+            employment_types: body.preferredJobTypes || [],
+            districts: body.preferredLocations || [],
+            job_categories: body.preferredSkills || [],
+        }, { onConflict: "seeker_id" });
 
     if (error) {
         return NextResponse.json({ error: "Failed to save preferences" }, { status: 500 });

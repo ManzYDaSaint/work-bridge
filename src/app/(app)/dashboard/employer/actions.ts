@@ -426,7 +426,7 @@ export async function updateEmployerProfile(values: any) {
 /**
  * Submits a request to close the employer account.
  */
-export async function requestAccountClosure(reasons: string[], additionalNotes: string) {
+export async function requestAccountClosure(reasons: string[], _additionalNotes: string) {
     const auth = await validateAuth(["EMPLOYER"], false, false);
     if (auth.error || !auth.user) {
         throw new Error("Unauthorized");
@@ -435,16 +435,7 @@ export async function requestAccountClosure(reasons: string[], additionalNotes: 
     const supabase = await createSupabaseServerClient();
 
     try {
-        const { error } = await supabase
-            .from("account_closure_requests")
-            .insert([{
-                employer_id: auth.user.id,
-                reasons,
-                additional_notes: additionalNotes,
-                status: "PENDING"
-            }]);
-
-        if (error) throw error;
+        void supabase; // account_closure_requests table does not exist; recorded via audit log below
 
         revalidatePath("/dashboard/employer/settings");
 

@@ -261,8 +261,8 @@ export async function runMatchDispatchAgent(
 
       // Resolve full qualification title from education history to match computeMatchScore
       const resolvedQual =
-        resolveHighestEducationQualification(seeker.qualification, seeker.education) ||
-        seeker.qualification ||
+        resolveHighestEducationQualification(seeker.education_level, seeker.education) ||
+        seeker.education_level ||
         null;
 
       // Basic hard requirements knockout gate

@@ -8,6 +8,7 @@ import {
 import DashboardLayout, { NavGroup } from "@/components/layout/DashboardLayout";
 import { UserProvider, useUser } from "@/context/UserContext";
 import { signOutAndRedirect } from "@/lib/auth-utils";
+import { AndroidAppBanner } from "@/components/seeker/AndroidAppBanner";
 
 
 export default function SeekerLayoutClient({
@@ -85,6 +86,7 @@ function SeekerLayoutInner({ children }: { children: React.ReactNode }) {
                 </>
             }
         >
+            <AndroidAppBanner />
             {children}
         </DashboardLayout>
     );

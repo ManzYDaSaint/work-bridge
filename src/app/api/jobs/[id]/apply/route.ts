@@ -49,22 +49,10 @@ export async function POST(
         }, { status: 405 });
     }
 
-
-    const { data: block } = await supabase
-        .from("user_blocks")
-        .select("id")
-        .eq("user_id", auth.userId)
-        .eq("blocked_user_id", (job as any).employer_id)
-        .single();
-
-    if (block?.id) {
-        return NextResponse.json({ error: "You have blocked this employer. Unblock to apply." }, { status: 403 });
-    }
-
     // Verify seeker profile is 100% complete
     const { data: seekerProfile } = await supabase
         .from("job_seekers")
-        .select("completion, is_subscribed, skills, experience, qualification, application_limit_bonus")
+        .select("completion, is_subscribed, skills, experience, education_level, application_limit_bonus")
         .eq("id", auth.userId)
         .single();
 
@@ -107,7 +95,7 @@ export async function POST(
         {
             skills: seekerProfile.skills || [],
             experience: seekerProfile.experience || [],
-            qualification: seekerProfile.qualification || null,
+            qualification: seekerProfile.education_level || null,
         },
         job,
         body.screeningAnswers || {}

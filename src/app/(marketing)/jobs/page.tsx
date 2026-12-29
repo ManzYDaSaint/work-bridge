@@ -67,7 +67,7 @@ export default async function JobsPage({
             type
         }),
         user ? supabase.from("saved_jobs").select("job_id") : Promise.resolve({ data: [] }),
-        user ? supabase.from("applications").select("jobId") : Promise.resolve({ data: [] }),
+        user ? supabase.from("applications").select("job_id") : Promise.resolve({ data: [] }),
     ]);
 
     const savedJobIds = new Set((savedQuery.data || []).map((s: any) => s.job_id));

@@ -57,7 +57,7 @@ export async function triggerMatchNotifications(jobId: string) {
     const seekerIds = matches.map((m: any) => m.id);
     const { data: seekers } = await supabase
       .from("job_seekers")
-      .select("id, user_id, skills, experience, qualification, education, certifications")
+      .select("id, skills, experience, education_level, education")
       .in("id", seekerIds);
       
     if (!seekers) return;
@@ -65,7 +65,7 @@ export async function triggerMatchNotifications(jobId: string) {
     const { resolveHighestEducationQualification } = await import("@/lib/matching-helpers");
 
     const filteredSeekers = seekers.filter((seeker: any) => {
-      const resolvedQual = resolveHighestEducationQualification(seeker.qualification, seeker.education) || seeker.qualification;
+      const resolvedQual = resolveHighestEducationQualification(seeker.education_level, seeker.education) || seeker.education_level;
       const seekerProfile: SeekerProfile = {
         skills: seeker.skills || [],
         experience: seeker.experience || [],
@@ -167,7 +167,7 @@ export async function triggerDelayedFreeMatchNotifications(jobId: string) {
         const seekerIds = matches.map((m: any) => m.id);
         const { data: seekers } = await supabase
             .from("job_seekers")
-            .select("id, user_id, full_name, skills, experience, qualification, education, certifications, users!inner(email)")
+            .select("id, full_name, skills, experience, education_level, education, users!inner(email)")
             .in("id", seekerIds);
         if (!seekers) return;
 
@@ -187,7 +187,7 @@ export async function triggerDelayedFreeMatchNotifications(jobId: string) {
                 const seekerProfile: SeekerProfile = {
                     skills: seeker.skills || [],
                     experience: seeker.experience || [],
-                    qualification: seeker.qualification || null,
+                    qualification: seeker.education_level || null,
                     certifications: seeker.certifications || [],
                 };
                 return passesJobHardRequirements(job, seekerProfile).passed;

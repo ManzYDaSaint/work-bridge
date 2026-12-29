@@ -39,7 +39,7 @@ export async function GET(req: Request) {
         await supabase.from('email_logs').delete().lt('created_at', cutoff);
 
         // 6. Cleanup old system events (keep for 30 days)
-        await supabase.from('mission_control_events').delete().lt('created_at', cutoff);
+        await supabase.from('system_events').delete().lt('created_at', cutoff);
 
         // 7. Cleanup old opportunity views (keep for 30 days)
         await supabase.from('opportunity_views').delete().lt('viewed_at', cutoff);

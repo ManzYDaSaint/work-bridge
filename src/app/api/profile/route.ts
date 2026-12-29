@@ -32,7 +32,7 @@ export async function GET() {
             full_name: "",
             bio: "",
             location: "",
-            qualification: "",
+            education_level: "",
             skills: [],
             completion: 0,
             hasBadge: false,
@@ -53,7 +53,7 @@ export async function GET() {
         location: profile.location,
         phone: profile.phone,
         whatsapp: profile.whatsapp,
-        qualification: profile.qualification,
+        education_level: profile.education_level,
         skills: profile.skills,
         salaryExpectation: profile.salary_expectation,
         seniorityLevel: profile.seniority_level,
@@ -121,8 +121,8 @@ export async function PUT(request: Request) {
 
         const public_slug = currentProfile?.public_slug || buildPublicProfileSlug(body.full_name, auth.userId);
 
-        // Auto-resolve qualification domain on profile save
-        const fullEduQual = extractSeekerEducationQualification(body.qualification, body.education);
+        // Auto-resolve qualification domain on profile save using education.certificate only
+        const fullEduQual = extractSeekerEducationQualification(null, body.education);
         const resolvedDomains = getQualificationDomains(fullEduQual);
         let domain_id: string | null = null;
         let domain_classified_at: string | null = null;
@@ -149,7 +149,7 @@ export async function PUT(request: Request) {
             location: body.location,
             phone: body.phone,
             whatsapp: body.whatsapp || false,
-            qualification: body.qualification,
+            education_level: body.education_level ?? body.educationLevel ?? body.qualification ?? null,
             skills: body.skills || [],
             experience: body.experience || [],
             education: body.education || [],
@@ -188,7 +188,6 @@ export async function PUT(request: Request) {
             classifyDomainForRecord({
                 target: "SEEKER",
                 recordId: auth.userId,
-                qualification: body.qualification ?? null,
                 education: body.education ?? null,
                 currentDomainId: domain_id ?? null,
             }).catch((err) => console.error("[DomainAgent/Seeker] Classification failed:", err));

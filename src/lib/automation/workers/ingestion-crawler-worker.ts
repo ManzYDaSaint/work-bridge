@@ -125,12 +125,7 @@ export const JobIngestionCrawlerWorker = {
                             const sanity = isContentSanityCheckPassed(fetched.rawContent);
                             if (!sanity.passed) {
                                 // console.log(`[CrawlerWorker] Skipped failed sanity check: ${ref.title}. Reason: ${sanity.reason}`);
-                                await supabase.from('ingested_dead_letter_queue').insert({
-                                    source_id: source.id,
-                                    payload: { url: ref.url, reason: sanity.reason },
-                                    error_message: sanity.reason,
-                                    type: 'SANITY_CHECK_FAILED'
-                                });
+                                console.warn("[crawler] dead-letter payload skipped (table removed)");
                                 return;
                             }
 
@@ -171,12 +166,7 @@ export const JobIngestionCrawlerWorker = {
                         } catch (err: any) {
                             console.error(`[CrawlerWorker] Failed processing ${ref.url}:`, err.message);
                             // Log to DLQ
-                            await supabase.from('ingested_dead_letter_queue').insert({
-                                source_id: source.id,
-                                payload: { url: ref.url, error: err.message },
-                                error_message: err.message,
-                                type: 'CRAWLER_FETCH_ERROR'
-                            });
+                            console.warn("[crawler] dead-letter payload skipped (table removed)");
                         }
                     }));
                 }

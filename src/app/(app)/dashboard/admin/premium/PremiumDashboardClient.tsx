@@ -6,7 +6,7 @@ import { PageHeader, Badge, Pagination } from "@/components/dashboard/ui";
 import { 
     Crown, RefreshCw, Loader2, AlertTriangle, XCircle, Clock, 
     CreditCard, DollarSign, TrendingUp, Receipt, Search, Plus, 
-    Calendar, CheckCircle2, User, Phone, Mail, ExternalLink, X, Send, Eye
+    CheckCircle2, User, X, Send, Eye
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -733,7 +733,7 @@ export default function PremiumDashboardClient() {
                                         </div>
                                         <div>
                                             <p className="text-slate-400 font-medium">Highest Qualification</p>
-                                            <p className="font-semibold text-slate-900 dark:text-white">{inspectData.seekerProfile?.qualification || "Not specified"}</p>
+                                            <p className="font-semibold text-slate-900 dark:text-white">{inspectData.seekerProfile?.education_level || "Not specified"}</p>
                                         </div>
                                     </div>
                                 </div>

@@ -82,7 +82,7 @@ export function evaluateCandidateMatch(
 
     const qualEval = evaluateQualificationMatch(
         job.qualification,
-        seeker.qualification,
+        seeker.education_level,
         job.title,
         seeker.skills,
         seeker.education,

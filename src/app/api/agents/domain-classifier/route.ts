@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 
             const { data: seeker } = await supabase
                 .from("job_seekers")
-                .select("id, qualification, education, domain_id")
+                .select("id, education_level, education, domain_id")
                 .eq("id", recordId)
                 .single();
 
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
             const result = await classifyDomainForRecord({
                 target: "SEEKER",
                 recordId: seeker.id,
-                qualification: seeker.qualification ?? null,
+                qualification: seeker.education_level ?? null,
                 education: seeker.education ?? null,
                 currentDomainId: seeker.domain_id ?? null,
             });
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
             // Unclassified seekers (domain_id IS NULL)
             const { data: unclassifiedSeekers } = await supabase
                 .from("job_seekers")
-                .select("id, qualification, education")
+                .select("id, education_level, education")
                 .is("domain_id", null)
                 .order("created_at", { ascending: false })
                 .limit(Math.ceil(batchLimit / 2));
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
                 const result = await classifyDomainForRecord({
                     target: "SEEKER",
                     recordId: seeker.id,
-                    qualification: seeker.qualification ?? null,
+                    qualification: seeker.education_level ?? null,
                     education: seeker.education ?? null,
                     currentDomainId: null,
                 });

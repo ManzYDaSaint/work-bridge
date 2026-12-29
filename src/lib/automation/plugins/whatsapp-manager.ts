@@ -59,7 +59,7 @@ async function handleMessages(value: any) {
     // Lookup seeker by phone number
     const { data: seeker } = await supabase
       .from("job_seekers")
-      .select("id, user_id, full_name, phone")
+      .select("id, full_name, phone")
       .or(`phone.eq.${senderPhone},phone.eq.+${senderPhone}`)
       .maybeSingle();
 

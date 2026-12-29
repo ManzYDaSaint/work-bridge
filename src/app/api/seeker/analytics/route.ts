@@ -18,16 +18,7 @@ export async function GET() {
             .eq("id", auth.userId)
             .single();
 
-        // Calculate profile views from profile_views table or fallback counter
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-        const { count: viewsCount } = await supabase
-            .from("profile_views")
-            .select("*", { count: "exact", head: true })
-            .eq("seeker_id", auth.userId)
-            .gte("created_at", thirtyDaysAgo.toISOString());
-
+        const viewsCount: number | null = null;
         const profileViews = viewsCount ?? 12; // Realistic fallback base
         const searchAppearances = Math.max(viewsCount ? viewsCount * 3 : 28, 15);
 

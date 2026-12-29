@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import {
     Users, Briefcase, ShieldCheck, BarChart3, UserCheck,
     Activity, AlertTriangle, Crown, TrendingUp,
-    UserX, Clock, ExternalLink, CheckCheck, Zap, Cpu,
+    UserX, Clock, ExternalLink, CheckCheck, Zap, Download, Smartphone,
 } from "lucide-react";
 import { PageHeader, StatCard, SectionCard, Badge } from "@/components/dashboard/ui";
 import Link from "next/link";
@@ -116,11 +116,13 @@ function ModerationBanner({
 export default function AdminOverviewClient({
     initialStats,
     initialActivity,
-    initialCloseRequests
+    initialCloseRequests,
+    mobileStats,
 }: {
     initialStats: any;
     initialActivity: any[];
     initialCloseRequests: any[];
+    mobileStats?: { totalDownloads: number; activeMobileSeekers7d: number };
 }) {
     const [stats, setStats] = useState(initialStats);
     const [recentActivity, setRecentActivity] = useState(initialActivity);
@@ -252,6 +254,37 @@ export default function AdminOverviewClient({
                 pendingClosures={stats?.pendingCloseRequests || 0}
                 pendingJobs={stats?.pendingJobs || 0}
             />
+
+            <SectionCard title="Mobile app">
+                <div className="grid gap-3 p-5 sm:grid-cols-2">
+                    <div className="flex items-center justify-between rounded-2xl border border-stone-200/80 bg-white/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                        <div>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                                Total APK downloads
+                            </p>
+                            <p className="mt-1.5 text-2xl font-black text-slate-900 dark:text-white">
+                                {(mobileStats?.totalDownloads ?? 0).toLocaleString()}
+                            </p>
+                        </div>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                            <Download size={18} />
+                        </div>
+                    </div>
+                    <div className="flex items-center justify-between rounded-2xl border border-stone-200/80 bg-white/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                        <div>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                                Active mobile seekers (7d)
+                            </p>
+                            <p className="mt-1.5 text-2xl font-black text-slate-900 dark:text-white">
+                                {(mobileStats?.activeMobileSeekers7d ?? 0).toLocaleString()}
+                            </p>
+                        </div>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400">
+                            <Smartphone size={18} />
+                        </div>
+                    </div>
+                </div>
+            </SectionCard>
 
             <SectionCard title="Operations queue">
                 <div className="grid gap-3 p-5 md:grid-cols-2 xl:grid-cols-4">

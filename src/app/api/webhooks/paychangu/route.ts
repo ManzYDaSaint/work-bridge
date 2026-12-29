@@ -86,8 +86,8 @@ async function processPayChanguActivation(targetRef: string, defaultDurationMont
     // Lookup seeker profile
     const { data: seeker } = await supabase
         .from("job_seekers")
-        .select("id, user_id, phone, full_name")
-        .or(`id.eq.${finalSeekerId},user_id.eq.${finalSeekerId}`)
+        .select("id, phone, full_name")
+        .eq("id", finalSeekerId)
         .maybeSingle();
 
     const actualSeekerId = seeker?.id || finalSeekerId;

@@ -318,7 +318,7 @@ export const adminService = {
 
         let query = supabase
             .from("users")
-            .select("*, job_seekers(id, full_name, bio, location, skills, experience, education, qualification, avatar_url, phone, domain_id, qualification_domains(id, name), premium_subscriptions(id, status, ends_at, payment_provider)), employers!employers_user_id_fkey(company_name, location)", { count: "exact" })
+            .select("*, job_seekers(id, full_name, bio, location, skills, experience, education, education_level, avatar_url, phone, domain_id, qualification_domains(id, name), premium_subscriptions(id, status, ends_at, payment_provider)), employers!employers_user_id_fkey(company_name, location)", { count: "exact" })
             .order("created_at", { ascending: false });
 
         if (params.search) {
@@ -335,8 +335,14 @@ export const adminService = {
         const { data, error, count } = await query.range(offset, offset + limit - 1);
 
         if (error) {
-            console.error("adminService.getSystemUsers error:", error);
-            throw new Error("Failed to fetch system users");
+            console.error("adminService.getSystemUsers error:", {
+                message: error.message,
+                code: error.code,
+                details: error.details,
+                hint: error.hint,
+                raw: error,
+            });
+            throw new Error(`Failed to fetch system users: ${error.message || "Unknown error"}`);
         }
 
         return {

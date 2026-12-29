@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nyangaziesteam.aganyuseeker",
+      "sha256_cert_fingerprints": [
+        "07:A3:0E:C9:7D:26:8A:28:65:17:C0:05:C9:59:46:1D:49:34:F3:47:2F:C5:99:24:D5:4A:38:19:78:DA:E3:85"
+      ]
+    }
+  }
+]

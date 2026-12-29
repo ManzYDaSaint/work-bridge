@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     // 1. Fetch seeker profile for matching
     const { data: seeker, error: seekerError } = await supabase
       .from("job_seekers")
-      .select("id, full_name, bio, location, skills, experience, education, qualification, domain_id, qualification_domains(name)")
+      .select("id, full_name, bio, location, skills, experience, education, education_level, domain_id, qualification_domains(name)")
       .eq("id", userId)
       .single();
 

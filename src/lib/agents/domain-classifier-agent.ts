@@ -43,7 +43,6 @@ export interface JobClassifierInput {
 export interface SeekerClassifierInput {
   target: "SEEKER";
   recordId: string;         // job_seekers.id (= users.id)
-  qualification: string | null;
   education: Array<Record<string, any>> | null;
   currentDomainId?: string | null;
 }
@@ -319,7 +318,6 @@ export async function classifyDomainForRecord(
 
     // ── Step 4: Check qualification_mappings cache first ─────────────────
     // If a previous run already classified this exact text, skip Gemini.
-    const normalizedQual = qualificationText.trim().toLowerCase();
     const { data: cachedMapping } = await supabase
       .from("qualification_mappings")
       .select("domain_id, qualification_domains(id, name)")

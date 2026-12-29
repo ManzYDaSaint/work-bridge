@@ -18,28 +18,8 @@ export async function POST(request: Request) {
 
     const supabase = await createSupabaseServerClient();
 
-    const { data: existing } = await supabase
-        .from("user_blocks")
-        .select("id")
-        .eq("user_id", auth.userId)
-        .eq("blocked_user_id", blockedUserId)
-        .single();
-
-    if (existing?.id) {
-        await supabase.from("user_blocks").delete().eq("id", existing.id);
-        return NextResponse.json({ success: true, blocked: false });
-    }
-
-    const { error } = await supabase.from("user_blocks").insert({
-        user_id: auth.userId,
-        blocked_user_id: blockedUserId,
-    });
-
-    if (error) {
-        return NextResponse.json({ error: "Failed to update block list" }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true, blocked: true });
+    void supabase;
+    return NextResponse.json({ success: false, blocked: false, error: "Blocking is currently unavailable" }, { status: 501 });
 }
 
 

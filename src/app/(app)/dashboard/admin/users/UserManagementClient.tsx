@@ -401,7 +401,7 @@ export default function UserManagementClient({
                                             )}
                                             {(() => {
                                                 const rawQual = extractSeekerEducationQualification(
-                                                    user.seekerProfile?.qualification || user.qualification,
+                                                    user.seekerProfile?.education_level || user.education_level,
                                                     user.seekerProfile?.education
                                                 );
                                                 const dbDomain = user.seekerProfile?.qualification_domains?.name;
@@ -659,13 +659,13 @@ export default function UserManagementClient({
                                     {/* Education Qualification & Domain */}
                                     {(() => {
                                         const rawEduQual = extractSeekerEducationQualification(
-                                            inspectingUser.seekerProfile?.qualification || inspectingUser.qualification,
+                                            inspectingUser.seekerProfile?.education_level || inspectingUser.education_level,
                                             inspectingUser.seekerProfile?.education
                                         );
                                         const displayQual = resolveHighestEducationQualification(null, inspectingUser.seekerProfile?.education) ||
-                                            (Array.isArray(inspectingUser.seekerProfile?.education) && (inspectingUser.seekerProfile.education[0]?.certificate || inspectingUser.seekerProfile.education[0]?.degree || inspectingUser.seekerProfile.education[0]?.qualification)) ||
-                                            inspectingUser.seekerProfile?.qualification ||
-                                            inspectingUser.qualification ||
+                                            (Array.isArray(inspectingUser.seekerProfile?.education) && inspectingUser.seekerProfile.education[0]?.certificate) ||
+                                            inspectingUser.seekerProfile?.education_level ||
+                                            inspectingUser.education_level ||
                                             "Not specified";
                                         const dbDomain = inspectData?.seekerProfile?.qualification_domains?.name ||
                                              inspectingUser.seekerProfile?.qualification_domains?.name;

@@ -12,7 +12,6 @@ export async function GET() {
     }
 
     try {
-        const now = new Date().toISOString();
         const sevenDaysFromNow = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
         // 1. Fetch all premium subscriptions
@@ -34,7 +33,7 @@ export async function GET() {
 
         if (seekerIds.length > 0) {
             const [{ data: seekerList }, { data: userList }] = await Promise.all([
-                supabase.from("job_seekers").select("id, full_name, phone, qualification").in("id", seekerIds),
+                supabase.from("job_seekers").select("id, full_name, phone, education_level").in("id", seekerIds),
                 supabase.from("users").select("id, email").in("id", seekerIds),
             ]);
 

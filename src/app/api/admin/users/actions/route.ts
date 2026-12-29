@@ -115,7 +115,7 @@ export async function POST(request: Request) {
             // Fetch seeker full profile + user email
             const { data: seeker } = await supabase
                 .from("job_seekers")
-                .select("id, full_name, phone, qualification, education, skills, experience, location, users!inner(email)")
+                .select("id, full_name, phone, education_level, education, skills, experience, location, users!inner(email)")
                 .eq("id", effectiveSeekerId)
                 .single();
 

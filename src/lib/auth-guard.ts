@@ -90,18 +90,28 @@ export async function validateAuth(
         .eq("id", user.id)
         .single();
 
-    if (profileError || !profile) {
-        console.error("[AUTH_GUARD] Profile lookup failed for user", user.id, profileError?.message);
-        return {
-            userId: user.id,
-            email: user.email,
-            role: "JOB_SEEKER",
-            user,
-            error: NextResponse.json({ error: "User identity verification failed. Profile not found." }, { status: 403 })
-        };
-    }
+    let role: UserRole | null = profile?.role as UserRole | null;
 
-    const role = profile.role as UserRole;
+    if (profileError || !profile) {
+        const { data: seekerRow } = await profileClient
+            .from("job_seekers")
+            .select("id")
+            .eq("id", user.id)
+            .maybeSingle();
+
+        if (seekerRow) {
+            role = "JOB_SEEKER";
+        } else {
+            console.error("[AUTH_GUARD] Profile lookup failed for user", user.id, profileError?.message);
+            return {
+                userId: user.id,
+                email: user.email,
+                role: "JOB_SEEKER",
+                user,
+                error: NextResponse.json({ error: "User identity verification failed. Profile not found." }, { status: 403 })
+            };
+        }
+    }
 
     // Check if the role is allowed
     if (allowedRoles && !allowedRoles.includes(role)) {

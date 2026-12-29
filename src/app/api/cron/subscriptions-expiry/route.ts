@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { recordAuditLog } from "@/lib/audit";
 import { emitSystemEvent } from "@/lib/mission-control";
 
 /**
@@ -42,24 +41,6 @@ export async function GET(request: Request) {
                 link: "/dashboard/seeker/billing",
             }));
             await supabase.from("notifications").insert(seekerNotifs);
-        }
-
-        const { data: expiringEmployers } = await supabase
-            .from("employers")
-            .select("id, company_name, plan_expires_at")
-            .eq("plan", "PRO")
-            .gte("plan_expires_at", inTwoDays)
-            .lt("plan_expires_at", inThreeDays);
-
-        if (expiringEmployers && expiringEmployers.length > 0) {
-            const empNotifs = expiringEmployers.map((e) => ({
-                user_id: e.id,
-                type: "SUBSCRIPTION_RENEWAL",
-                title: "Your Employer Pro plan expires in 3 days",
-                message: "Renew via PayChangu to keep unlimited Talent Pools and Candidate Scorecards.",
-                link: "/dashboard/employer/billing",
-            }));
-            await supabase.from("notifications").insert(empNotifs);
         }
 
         // 1. Fetch active subscriptions that have passed their ends_at date

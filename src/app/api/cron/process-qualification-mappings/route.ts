@@ -79,7 +79,7 @@ export async function GET(req: Request) {
 
   const { data: seekers } = await supabase
     .from("job_seekers")
-    .select("id, qualification, education")
+    .select("id, education_level, education")
     .order("created_at", { ascending: false })
     .limit(500);
 
@@ -101,12 +101,12 @@ export async function GET(req: Request) {
 
   // Collect from seekers' education qualifications
   for (const seeker of seekers ?? []) {
-    const seekerEduQual = extractSeekerEducationQualification(seeker.qualification, seeker.education);
+    const seekerEduQual = extractSeekerEducationQualification(seeker.education_level, seeker.education);
     if (!seekerEduQual) continue;
 
     // Split seeker qualification & education into individual qualification statements if needed
     const candidateStrings = [
-      seeker.qualification,
+      seeker.education_level,
       ...(Array.isArray(seeker.education)
         ? seeker.education.map((e: any) =>
             typeof e === "object" && e !== null

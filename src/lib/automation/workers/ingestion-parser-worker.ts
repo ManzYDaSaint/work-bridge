@@ -56,12 +56,7 @@ export const JobIngestionParserWorker = {
         } catch (err: any) {
             console.error(`[ParserWorker] Failed parsing payload ${payload.rawPayloadId}:`, err.message);
             // Log to DLQ
-            await supabase.from('ingested_dead_letter_queue').insert({
-                source_id: payload.sourceId,
-                payload: { rawPayloadId: payload.rawPayloadId },
-                error_message: err.message,
-                type: 'PARSER_ERROR'
-            });
+            console.warn("[parser] dead-letter payload skipped (table removed)");
             throw err;
         }
 
@@ -251,7 +246,7 @@ export const JobIngestionParserWorker = {
         const dupCheck = await checkForDuplicates(finalJobFields, rawPayload.url);
 
         // Check Global Admin Approval Requirement Setting
-        const { data: settingApproval } = await supabase
+        await supabase
             .from('system_settings')
             .select('value')
             .eq('key', 'ingestion_require_admin_approval')

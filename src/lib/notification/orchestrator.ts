@@ -1,8 +1,6 @@
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { processNotificationQueue } from "./worker";
 import { scoreJobSeekerMatch, SeekerProfile, normalizeStringArray, resolveHighestEducationQualification } from "@/lib/matching-helpers";
 import { evaluateSkillsWithGemini } from "@/lib/llm-skills-evaluator";
-import { emitSystemEvent } from "@/lib/mission-control";
 import { sendStandardJobMatchEmail } from "./email-matching";
 
 /**
@@ -17,7 +15,7 @@ export async function computeMatchScore(
   precomputedVectorSimilarity?: number
 ) {
   // Resolve exact specific certificate/degree title from the detailed education history array
-  const resolvedQual = resolveHighestEducationQualification(seeker.qualification, seeker.education) || seeker.qualification;
+  const resolvedQual = resolveHighestEducationQualification(seeker.education_level, seeker.education) || seeker.education_level;
 
   const normalizedJob = {
     ...job,
@@ -143,7 +141,7 @@ export async function runPremiumJobMatchingForJob(jobId: string) {
 
   const { data: seekers } = await supabase
     .from("job_seekers")
-    .select("id, user_id, full_name, qualification, education, skills, experience, location, phone, domain_id, qualification_domains(name), notification_preferences(whatsapp_enabled, min_match_score)")
+    .select("id, full_name, education_level, education, skills, experience, location, phone, domain_id, qualification_domains(name), notification_preferences(whatsapp_enabled, min_match_score)")
     .in("id", premiumSeekerIds);
 
   if (!seekers || seekers.length === 0) return;
@@ -240,7 +238,7 @@ export async function runStandardJobMatchingCron() {
   // Get job seekers with user emails including education field
   const { data: seekers } = await supabase
     .from("job_seekers")
-    .select("id, user_id, full_name, qualification, education, skills, experience, location, users!inner(email)");
+    .select("id, full_name, education_level, education, skills, experience, location, users!inner(email)");
 
   if (!seekers || seekers.length === 0) return { processed: 0, sent: 0 };
 

@@ -44,7 +44,7 @@ export async function GET(
     if (seekerIds.length > 0) {
       const { data: seekerList } = await supabase
         .from('job_seekers')
-        .select('id, full_name, headline, location, skills, experience, education, avatar_url, seniority_level, has_badge, public_slug')
+        .select('id, full_name, location, skills, experience, education, avatar_url, seniority_level, has_badge, public_slug')
         .in('id', seekerIds);
 
       (seekerList || []).forEach((s) => {

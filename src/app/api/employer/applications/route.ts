@@ -81,7 +81,7 @@ export async function GET(request: Request) {
                 {
                     skills: seeker.skills || [],
                     experience: seeker.experience || [],
-                    qualification: seeker.qualification || null,
+                    qualification: seeker.education_level || null,
                 },
                 job,
                 screeningAnswers
@@ -122,7 +122,7 @@ export async function GET(request: Request) {
                     bio: seeker.bio,
                     experience: seeker.experience,
                     education: seeker.education,
-                    qualification: seeker.qualification || null,
+                    qualification: seeker.education_level || null,
                     avatar_url: isAnonymous ? null : seeker.avatar_url,
                     profile_visibility: seeker.profile_visibility,
                 } : undefined

@@ -75,7 +75,7 @@ export class RecommendationService {
     const supabase = await this.getSupabase();
     const { data: seeker, error: seekerError } = await supabase
       .from('job_seekers')
-      .select('id, full_name, bio, location, skills, experience, education, qualification, embedding, domain_id, qualification_domains(name)')
+      .select('id, full_name, bio, location, skills, experience, education, education_level, embedding, domain_id, qualification_domains(name)')
       .eq('id', userId)
       .single();
 
@@ -111,8 +111,8 @@ export class RecommendationService {
       skills: seeker.skills || [],
       experience: seeker.experience || [],
       qualification:
-        resolveHighestEducationQualification(seeker.qualification, seeker.education || []) ||
-        seeker.qualification ||
+        resolveHighestEducationQualification(seeker.education_level, seeker.education || []) ||
+        seeker.education_level ||
         null,
       education: seeker.education || [],
       certifications: [],
@@ -146,20 +146,7 @@ export class RecommendationService {
     }
 
     if (jobIdSet.size === 0) {
-      const { data: activeJobs, error: activeErr } = await supabase
-        .from('jobs')
-        .select('id')
-        .eq('status', 'ACTIVE')
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      if (activeErr || !activeJobs || activeJobs.length === 0) {
-        return [];
-      }
-
-      for (const j of activeJobs) {
-        jobIdSet.add(j.id);
-      }
+      return [];
     }
 
     const jobIds = Array.from(jobIdSet);
@@ -261,7 +248,7 @@ export class RecommendationService {
       while (true) {
         const { data: domainRows, error: domainErr } = await supabase
           .from('job_seekers')
-          .select('id, full_name, bio, location, skills, completion, experience, education, qualification, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
+          .select('id, full_name, bio, location, skills, completion, experience, education, education_level, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
           .eq('domain_id', job.domain_id)
           .order('created_at', { ascending: false })
           .range(offset, offset + PAGE_SIZE - 1);
@@ -279,7 +266,7 @@ export class RecommendationService {
     } else {
       const { data: fallbackRows, error: seekerRowsError } = await supabase
         .from('job_seekers')
-        .select('id, full_name, bio, location, skills, completion, experience, education, qualification, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
+        .select('id, full_name, bio, location, skills, completion, experience, education, education_level, seniority_level, employment_status, profile_visibility, avatar_url, domain_id, qualification_domains(name)')
         .limit(200);
 
       if (seekerRowsError) {
@@ -294,7 +281,7 @@ export class RecommendationService {
       const hasSkills = Array.isArray(seeker.skills) && seeker.skills.length > 0;
       const hasBio = typeof seeker.bio === 'string' && seeker.bio.trim().length > 10;
       const isCompleteEnough = (seeker.completion ?? 0) >= 25;
-      return isCompleteEnough || hasSkills || hasBio || seeker.qualification;
+      return isCompleteEnough || hasSkills || hasBio || seeker.education_level;
     });
 
     // Fetch verified certificates for filtered candidates
@@ -325,8 +312,8 @@ export class RecommendationService {
           skills: seeker.skills || [],
           experience: seeker.experience || [],
           qualification:
-            resolveHighestEducationQualification(seeker.qualification, seeker.education || []) ||
-            seeker.qualification ||
+            resolveHighestEducationQualification(seeker.education_level, seeker.education || []) ||
+            seeker.education_level ||
             null,
           education: seeker.education || [],
           certifications: certList,
@@ -544,7 +531,12 @@ export class RecommendationService {
       })
       .sort((a: any, b: any) => b._similarity_score - a._similarity_score)
       .slice(0, limit)
-      .map(({ _similarity_score, _overlap_count, ...candidate }: any) => candidate);
+      .map((item: any) => {
+        const candidate = { ...item };
+        delete candidate._similarity_score;
+        delete candidate._overlap_count;
+        return candidate;
+      });
 
     return scoredJobs;
   }

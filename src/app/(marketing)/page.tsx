@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import {
     HeroSection,
+    AndroidAppCard,
     PlatformHighlights,
     FinalCTA,
 } from "@/components/marketing/HeroSections";
@@ -52,6 +53,9 @@ export default function LandingPage() {
         <div className="pb-16 overflow-x-hidden space-y-4 sm:space-y-8">
             {/* 1. Hero Section */}
             <HeroSection />
+
+            {/* 1b. Android App Download Card (Job Seekers Only) */}
+            <AndroidAppCard />
             
             {/* 2. Trust Signals Marquee */}
             <div className="max-w-6xl mx-auto text-center py-6 px-4">
